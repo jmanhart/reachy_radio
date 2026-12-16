@@ -49,21 +49,45 @@ ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/pip install -q -e ~/reachy_ra
 The install is editable (`-e`), so later code changes only need the `rsync`. Re-run `pip install` when
 `pyproject.toml` changes (deps, entry points).
 
-Sanity check:
+Sanity check (run from `/tmp`; see the `~` gotcha below):
 
 ```bash
-ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/python -c "import reachy_radio.main"'
+ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import reachy_radio.main"'
 ```
 
 ## Run
 
 - First run or debugging: run it in the foreground so `[radio]` logs and ffmpeg errors print:
   ```bash
-  ssh -t pollen@reachy-mini.local '/venvs/apps_venv/bin/python -m reachy_radio.main'
+  ssh -t pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -m reachy_radio.main'
   ```
   Ctrl-C stops it. Audio should stop within ~1 s.
-- Normal use: start it from the Reachy Mini dashboard app list. The `reachy_mini_apps` entry point in
-  `pyproject.toml` registers it there.
+- Normal use: start it from the Reachy Mini app/dashboard. The `reachy_mini_apps` entry point in
+  `pyproject.toml` lists it there as soon as it's pip-installed into `/venvs/apps_venv`.
+  Nothing else is needed. Verified 2026-12-15: it shows up, starts, and stops from the app.
+- Daemon HTTP API (port 8000), useful for scripted tests:
+  ```bash
+  H=http://reachy-mini.local:8000/api/apps
+  curl -s $H/list-available/installed      # reachy_radio should be listed
+  curl -s -X POST $H/start-app/reachy_radio
+  curl -s $H/current-app-status
+  curl -s -X POST $H/stop-current-app
+  ```
+  Only one app runs at a time through the daemon. A manual `python -m` run is outside the daemon and
+  can overlap with a daemon-started copy (two streams at once). Stop one before starting the other.
+
+## Gotchas hit so far
+
+- **Power loss right after an install leaves empty files.** The robot lost power during an apt run.
+  After reboot, the editable install's `.pth` and `top_level.txt` were empty, which gives
+  `No module named reachy_radio`. Fix: `cd ~/reachy_radio && rm -rf reachy_radio.egg-info build &&
+  /venvs/apps_venv/bin/pip install --force-reinstall --no-deps -e .`. Keep the robot on power for installs.
+- **Don't `python -m reachy_radio.main` from `~`.** The repo folder `~/reachy_radio` shadows the package
+  as a namespace package. Run from `/tmp` (or anywhere else).
+- **Ctrl-C prints `RuntimeError: release unlocked lock`.** This is a SIGINT landing inside
+  `stop_event.wait()`. Cleanup still runs (no orphan ffmpeg). Cosmetic only.
+- Measured on CM4 while playing: radio app ~27% of one core, ~80 MB RSS. The daemon itself idles at ~90%.
+- Pollen's own `reachy_mini_radio` app is also installed in the apps venv. It's a separate app; don't confuse the two.
 
 ## What to check on hardware
 
