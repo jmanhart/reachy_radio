@@ -80,7 +80,13 @@
       $("volume-out").textContent = Math.round(slider.value * 100);
     }
 
+    let pageVersion = null;
+
     function update(next) {
+      if (next.page_version != null) {
+        if (pageVersion != null && next.page_version !== pageVersion) return location.reload();
+        pageVersion = next.page_version;
+      }
       status = next;
       receivedAt = Date.now();
       render();

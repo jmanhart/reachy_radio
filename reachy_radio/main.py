@@ -15,6 +15,7 @@ import subprocess
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
@@ -41,6 +42,12 @@ BLOCK_BYTES = BLOCK_SAMPLES * 4  # float32 = 4 bytes
 
 # The daemon's own app API. "Disconnect" goes through it so the daemon's app state stays correct.
 DAEMON_STOP_APP_URL = "http://127.0.0.1:8000/api/apps/stop-current-app"
+
+
+# Status page served by the SDK from ./static. Its mtime tells open pages to reload after a deploy:
+# the Reachy Mini app keeps the panel's document alive, so old JS would keep polling new data otherwise.
+PAGE_FILE = Path(__file__).parent / "static" / "index.html"
+PAGE_VERSION = int(PAGE_FILE.stat().st_mtime)
 
 
 class StreamPlayer:
@@ -154,6 +161,8 @@ class ReachyRadio(ReachyMiniApp):
                 "on_air_seconds": None if player.playing_since is None else time.time() - player.playing_since,
                 "volume": player.volume,
                 "max_volume": MAX_VOLUME,
+                # Changes on every deploy; an open page reloads itself when it sees a new value.
+                "page_version": PAGE_VERSION,
             }
 
         @api.post("/api/play")
