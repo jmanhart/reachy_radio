@@ -79,8 +79,15 @@ ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import 
 ## Status page
 
 `custom_app_url = "http://0.0.0.0:8043"` makes the SDK start a FastAPI server while the app runs. It serves
-`reachy_radio/static/index.html` at `/`, and `run()` adds `GET /api/status`
-(`station`, `state` = connecting/playing/stopped, `on_air_seconds`, `volume`). Open it at
+`reachy_radio/static/index.html` at `/`, and `run()` adds these routes:
+- `GET /api/status`: `station`, `state` (connecting/playing/paused/stopped), `on_air_seconds`, `volume`, `max_volume`.
+- `POST /api/play` | `/api/pause` | `/api/stop`: each returns the new status. Pause keeps the decoder running and drops
+  samples (resume is instant and live). Stop kills ffmpeg, so there's no network traffic until play.
+- `POST /api/volume {"value": 0..1}`: runtime gain, clamped to `MAX_VOLUME`. Resets to `VOLUME` on app restart.
+- `POST /api/disconnect`: asks the daemon (`127.0.0.1:8000/api/apps/stop-current-app`) to stop the app, so
+  the daemon's state stays correct. Falls back to `self.stop()` if the daemon can't be reached.
+
+Open it at
 `http://reachy-mini.local:8043/` or by clicking the app in the Reachy Mini app. Don't use 8042: Pollen's radio uses it.
 Static files are served straight from the editable install, so after an `rsync` you only need to restart the app.
 
