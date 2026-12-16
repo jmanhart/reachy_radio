@@ -16,8 +16,19 @@
     .state { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; }
     .dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--off); }
     .playing .dot { background: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
-    .connecting .dot { background: var(--wait); }
+    .connecting .dot, .paused .dot { background: var(--wait); }
     .meta { margin-top: .75rem; font-size: .875rem; opacity: .6; font-variant-numeric: tabular-nums; }
+    .controls { display: flex; gap: .5rem; justify-content: center; margin-top: 1.5rem; }
+    button {
+      font: inherit; font-weight: 600; padding: .5rem 1rem; border-radius: .5rem; cursor: pointer;
+      border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit;
+    }
+    button:disabled { opacity: .35; cursor: default; }
+    button.danger { color: #d64545; }
+    .volume { display: flex; align-items: center; gap: .75rem; justify-content: center; margin-top: 1.25rem; }
+    .volume input { width: 14rem; }
+    .volume output { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+    .disconnected .controls, .disconnected .volume { display: none; }
     @keyframes pulse { 50% { opacity: .35; } }
   </style>
 </head>
@@ -27,9 +38,22 @@
     <div class="station" id="station">–</div>
     <div class="state" id="state"><span class="dot"></span><span id="state-text">Loading…</span></div>
     <div class="meta" id="meta"></div>
+    <div class="controls">
+      <button id="play">Play</button>
+      <button id="pause">Pause</button>
+      <button id="stop">Stop</button>
+      <button id="disconnect" class="danger">Disconnect</button>
+    </div>
+    <label class="volume">Volume
+      <input id="volume" type="range" min="0" max="1" step="0.01">
+      <output id="volume-out"></output>
+    </label>
   </main>
   <script>
-    const STATE_TEXT = { playing: "Playing", connecting: "Connecting…", stopped: "Stopped" };
+    const STATE_TEXT = {
+      playing: "Playing", connecting: "Connecting…", paused: "Paused",
+      stopped: "Stopped", disconnected: "App stopped",
+    };
     const $ = (id) => document.getElementById(id);
     let status = null;
     let receivedAt = 0;
@@ -45,20 +69,61 @@
       $("station").textContent = status.station;
       $("state").className = "state " + status.state;
       $("state-text").textContent = STATE_TEXT[status.state] ?? status.state;
-      const parts = ["Volume " + Math.round(status.volume * 100) + "%"];
-      if (status.on_air_seconds != null) parts.unshift("On air " + elapsed(status.on_air_seconds));
-      $("meta").textContent = parts.join(" · ");
+      document.body.classList.toggle("disconnected", status.state === "disconnected");
+      $("meta").textContent = status.on_air_seconds != null ? "On air " + elapsed(status.on_air_seconds) : "";
+      $("play").disabled = status.state === "playing" || status.state === "connecting";
+      $("pause").disabled = status.state !== "playing";
+      $("stop").disabled = status.state === "stopped";
+      const slider = $("volume");
+      slider.max = status.max_volume;
+      if (!dragging) slider.value = status.volume;
+      $("volume-out").textContent = Math.round(slider.value * 100);
+    }
+
+    function update(next) {
+      status = next;
+      receivedAt = Date.now();
+      render();
     }
 
     async function poll() {
       try {
-        status = await (await fetch("/api/status")).json();
-        receivedAt = Date.now();
+        update(await (await fetch("/api/status")).json());
       } catch {
-        status = { ...(status ?? { station: "–", volume: 0 }), state: "stopped", on_air_seconds: null };
+        // The page's server lives inside the app process: no answer means the app isn't running.
+        update({ ...(status ?? { station: "–", volume: 0, max_volume: 1 }), state: "disconnected", on_air_seconds: null });
       }
-      render();
     }
+
+    async function post(path, body) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return res.json();
+    }
+
+    for (const action of ["play", "pause", "stop"]) {
+      $(action).onclick = async () => update(await post("/api/" + action));
+    }
+    $("disconnect").onclick = async () => {
+      // No confirm(): embedded webviews (the Reachy Mini desktop app) may not support dialogs.
+      await post("/api/disconnect");
+      update({ ...status, state: "disconnected", on_air_seconds: null });
+    };
+
+    let dragging = false;
+    let volumeTimer = null;
+    $("volume").oninput = (e) => {
+      dragging = true;
+      $("volume-out").textContent = Math.round(e.target.value * 100);
+      clearTimeout(volumeTimer);  // send at most every 150 ms while dragging
+      volumeTimer = setTimeout(async () => {
+        update(await post("/api/volume", { value: Number(e.target.value) }));
+        dragging = false;
+      }, 150);
+    };
 
     poll();
     setInterval(poll, 2000);
