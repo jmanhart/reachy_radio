@@ -93,16 +93,16 @@ Static files are served straight from the editable install, so after an `rsync` 
 
 ## Antenna controls (no voice control: dropped on purpose)
 
-| Antenna | Push right | Push left | Handled by |
-|---|---|---|---|
-| Right | start the app (only if no app is running) | stop the app (only if reachy_radio is running) | `service/antenna_service.py` |
-| Left (hold) | lower volume, 0.15/s | raise volume, 0.15/s | `reachy_radio/antenna.py`, in the app |
+| Gesture | Does | Handled by |
+|---|---|---|
+| **Both** antennas held toward the center for 3 s | Toggle the app: start it if no app is running, stop it if reachy_radio is running. Another app running: ignored. Let go to re-arm. | `service/antenna_service.py` |
+| Left antenna held left / right | Raise / lower volume, 0.15/s (skipped while the right antenna is also pushed inward) | `reachy_radio/antenna.py`, in the app |
 
 - Direction convention, from a calibration run: for **both** antennas a push to the user's right reads negative
   and a push to the left reads positive. Index 0 of `present_antenna_joint_positions` is the right antenna.
 - Rest angle: with no app running, the daemon parks the antennas at about ±0.175 rad. The app holds them at 0.
   A firm push only gets about 0.17–0.2 rad from rest, so thresholds are 0.1 rad.
-- Start/stop has to run outside the app, because nothing in the app runs while it's stopped. It's a
+- On/off has to run outside the app, because nothing in the app runs while it's stopped. It's a
   stdlib-only script polling the daemon over HTTP, run as a systemd **user** service:
   ```bash
   mkdir -p ~/.config/systemd/user
@@ -111,9 +111,13 @@ Static files are served straight from the editable install, so after an `rsync` 
   sudo loginctl enable-linger pollen   # user runs this one (sudo). Without it the service dies at logout and won't start at boot.
   ```
   Log: `~/.cache/reachy-radio-antenna.log`. The robot has no persistent user journal.
-- The service only acts on **push-and-release**: past 0.1 rad from rest, then back within 3 s. A motor moving the
-  antenna to a new rest (app start/stop) never comes back, so it isn't mistaken for a push. An earlier version
-  triggered on the push alone, and stopped the app right after starting it.
+- The gesture uses **absolute** angles (right > +0.08, left < -0.08), with no learned baseline. Measured 2026-12-15:
+  - Motor moves between the two rests never cross center: on stop the antennas go 0 → parked about 0.5 s after the
+    status reads `null`; on start, parked → 0 about 4 s after `running`.
+  - A person pushing inward reaches right +0.12 / left -0.13 from parked, and +0.19 / -0.21 from 0.
+  - Two earlier designs failed. Triggering on push alone stopped the app right after starting it (the start move
+    looked like a push). A learned baseline can't tell a motor move from a person holding, because both are
+    steady within 0.002 rad.
 
 ## Gotchas hit so far
 
