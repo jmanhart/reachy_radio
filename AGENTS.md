@@ -91,6 +91,30 @@ Open it at
 `http://reachy-mini.local:8043/` or by clicking the app in the Reachy Mini app. Don't use 8042: Pollen's radio uses it.
 Static files are served straight from the editable install, so after an `rsync` you only need to restart the app.
 
+## Antenna controls (no voice control: dropped on purpose)
+
+| Antenna | Push right | Push left | Handled by |
+|---|---|---|---|
+| Right | start the app (only if no app is running) | stop the app (only if reachy_radio is running) | `service/antenna_service.py` |
+| Left (hold) | lower volume, 0.15/s | raise volume, 0.15/s | `reachy_radio/antenna.py`, in the app |
+
+- Direction convention, from a calibration run: for **both** antennas a push to the user's right reads negative
+  and a push to the left reads positive. Index 0 of `present_antenna_joint_positions` is the right antenna.
+- Rest angle: with no app running, the daemon parks the antennas at about ±0.175 rad. The app holds them at 0.
+  A firm push only gets about 0.17–0.2 rad from rest, so thresholds are 0.1 rad.
+- Start/stop has to run outside the app, because nothing in the app runs while it's stopped. It's a
+  stdlib-only script polling the daemon over HTTP, run as a systemd **user** service:
+  ```bash
+  mkdir -p ~/.config/systemd/user
+  ln -sf ~/reachy_radio/service/reachy-radio-antenna.service ~/.config/systemd/user/
+  systemctl --user daemon-reload && systemctl --user enable --now reachy-radio-antenna
+  sudo loginctl enable-linger pollen   # user runs this one (sudo). Without it the service dies at logout and won't start at boot.
+  ```
+  Log: `~/.cache/reachy-radio-antenna.log`. The robot has no persistent user journal.
+- The service only acts on **push-and-release**: past 0.1 rad from rest, then back within 3 s. A motor moving the
+  antenna to a new rest (app start/stop) never comes back, so it isn't mistaken for a push. An earlier version
+  triggered on the push alone, and stopped the app right after starting it.
+
 ## Gotchas hit so far
 
 - **Power loss right after an install leaves empty files.** The robot lost power during an apt run.
