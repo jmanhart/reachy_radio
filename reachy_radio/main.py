@@ -20,6 +20,8 @@ from pathlib import Path
 import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
 
+from reachy_radio.antenna import AntennaButton
+
 # -----------------------------------------------------------------------------
 # Stations. Add more entries here later; `keyword` is reserved for voice control.
 # KEXP official URLs: https://kexp.org/streaming-urls (no MP3 offered anymore).
@@ -33,6 +35,11 @@ STATIONS = [
 # the status page can change it while the app runs, between 0 and MAX_VOLUME.
 VOLUME = 0.6
 MAX_VOLUME = 1.0
+
+# Antenna press = "listening": the radio drops to DUCK_GAIN of its volume for LISTEN_SECONDS so a
+# voice command can be heard (voice recognition comes later). Press again to end it early.
+DUCK_GAIN = 0.25
+LISTEN_SECONDS = 8.0
 
 # Format push_audio_sample() expects (reachy_mini.media.audio_base.AudioBase):
 # float32, 16 kHz. Mono (n,) arrays are duplicated to the 2 output channels by the SDK.
@@ -66,6 +73,7 @@ class StreamPlayer:
         self.thread: threading.Thread | None = None
         self.lock = threading.Lock()  # web requests and the app thread both call play/stop
         self.paused = False
+        self.listen_until = 0.0  # time.time() deadline; 0 = not listening
         # Read by the status page. "connecting" until the first audio block arrives.
         self.state = "stopped"
         self.playing_since: float | None = None
@@ -105,6 +113,12 @@ class StreamPlayer:
     def set_volume(self, value: float) -> None:
         self.volume = min(max(value, 0.0), MAX_VOLUME)
 
+    def toggle_listening(self) -> None:
+        self.listen_until = 0.0 if self.listening_seconds_left() else time.time() + LISTEN_SECONDS
+
+    def listening_seconds_left(self) -> float:
+        return max(0.0, self.listen_until - time.time())
+
     def _pump(self, proc: subprocess.Popen) -> None:
         assert proc.stdout
         while True:
@@ -118,7 +132,8 @@ class StreamPlayer:
             if self.paused:
                 continue  # keep draining so ffmpeg stays live; just don't play it
             samples = np.frombuffer(raw[: len(raw) - len(raw) % 4], dtype=np.float32)
-            self.reachy_mini.media.push_audio_sample(np.clip(samples * self.volume, -1.0, 1.0))
+            gain = self.volume * (DUCK_GAIN if time.time() < self.listen_until else 1.0)
+            self.reachy_mini.media.push_audio_sample(np.clip(samples * gain, -1.0, 1.0))
         print(f"[radio] decoder ended (exit code {proc.poll()})")
         with self.lock:
             if self.proc is proc:  # a newer play() may already have replaced it
@@ -161,6 +176,7 @@ class ReachyRadio(ReachyMiniApp):
                 "on_air_seconds": None if player.playing_since is None else time.time() - player.playing_since,
                 "volume": player.volume,
                 "max_volume": MAX_VOLUME,
+                "listening_seconds": player.listening_seconds_left(),
                 # Changes on every deploy; an open page reloads itself when it sees a new value.
                 "page_version": PAGE_VERSION,
             }
@@ -191,11 +207,15 @@ class ReachyRadio(ReachyMiniApp):
             threading.Thread(target=self._stop_via_daemon, daemon=True).start()
             return {"ok": True}
 
+        antenna = AntennaButton(reachy_mini, on_press=player.toggle_listening)
+
         print(f"[radio] playing {station['name']} ({station['url']})")
         player.play()
+        antenna.start()
         try:
             stop_event.wait()
         finally:
+            antenna.stop()
             player.stop()
             reachy_mini.media.stop_playing()  # tears down the pipeline, dropping queued audio
             print("[radio] stopped")
