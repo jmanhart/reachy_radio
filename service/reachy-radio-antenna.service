@@ -1,0 +1,14 @@
+[Unit]
+Description=Reachy Radio right-antenna start/stop switch
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u %h/reachy_radio/service/antenna_service.py
+Restart=always
+RestartSec=3
+# No persistent user journal on the robot; keep a log file instead.
+StandardOutput=append:%h/.cache/reachy-radio-antenna.log
+StandardError=inherit
+
+[Install]
+WantedBy=default.target
