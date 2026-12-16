@@ -37,7 +37,7 @@ VOLUME = 0.6
 MAX_VOLUME = 1.0
 
 # Antenna press = "listening": the radio drops to DUCK_GAIN of its volume for LISTEN_SECONDS so a
-# voice command can be heard (voice recognition comes later). Press again to end it early.
+# voice command can be heard (voice recognition comes later). Another press restarts the window.
 DUCK_GAIN = 0.25
 LISTEN_SECONDS = 8.0
 
@@ -113,8 +113,8 @@ class StreamPlayer:
     def set_volume(self, value: float) -> None:
         self.volume = min(max(value, 0.0), MAX_VOLUME)
 
-    def toggle_listening(self) -> None:
-        self.listen_until = 0.0 if self.listening_seconds_left() else time.time() + LISTEN_SECONDS
+    def start_listening(self) -> None:
+        self.listen_until = time.time() + LISTEN_SECONDS
 
     def listening_seconds_left(self) -> float:
         return max(0.0, self.listen_until - time.time())
@@ -207,7 +207,7 @@ class ReachyRadio(ReachyMiniApp):
             threading.Thread(target=self._stop_via_daemon, daemon=True).start()
             return {"ok": True}
 
-        antenna = AntennaButton(reachy_mini, on_press=player.toggle_listening)
+        antenna = AntennaButton(reachy_mini, on_press=player.start_listening)
 
         print(f"[radio] playing {station['name']} ({station['url']})")
         player.play()
