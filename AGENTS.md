@@ -76,6 +76,14 @@ ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import 
   Only one app runs at a time through the daemon. A manual `python -m` run is outside the daemon and
   can overlap with a daemon-started copy (two streams at once). Stop one before starting the other.
 
+## Status page
+
+`custom_app_url = "http://0.0.0.0:8043"` makes the SDK start a FastAPI server while the app runs. It serves
+`reachy_radio/static/index.html` at `/`, and `run()` adds `GET /api/status`
+(`station`, `state` = connecting/playing/stopped, `on_air_seconds`, `volume`). Open it at
+`http://reachy-mini.local:8043/` or by clicking the app in the Reachy Mini app. Don't use 8042: Pollen's radio uses it.
+Static files are served straight from the editable install, so after an `rsync` you only need to restart the app.
+
 ## Gotchas hit so far
 
 - **Power loss right after an install leaves empty files.** The robot lost power during an apt run.
