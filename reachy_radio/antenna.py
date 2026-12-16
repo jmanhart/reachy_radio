@@ -17,6 +17,7 @@ from reachy_mini import ReachyMini
 
 RIGHT, LEFT = 0, 1  # indices into get_present_antenna_joint_positions()
 PRESS_RAD = 0.1  # a firm push reaches ~0.17-0.2 rad against the motor
+SETTLED_RAD = 0.05
 RATE = 0.15  # volume units per second while held (0 -> 1 in ~7 s)
 POLL_S = 0.05
 
@@ -37,6 +38,11 @@ class AntennaVolume:
         self.thread.start()
 
     def _watch(self) -> None:
+        # At startup the antennas are still at the daemon's parked angle (left +0.175 rad), which
+        # would read as "held left". Wait until the motors have brought them to 0.
+        while not self.stop_event.wait(POLL_S):
+            if all(abs(p) < SETTLED_RAD for p in self.reachy_mini.get_present_antenna_joint_positions()):
+                break
         last = time.monotonic()
         while not self.stop_event.wait(POLL_S):
             now = time.monotonic()
