@@ -1,47 +1,50 @@
-"""Both antennas as one push button.
+"""Left antenna as a volume knob, while the app runs.
 
-The antenna motors hold them at 0 rad. Pushing either one past PRESS_RAD, in either direction,
-counts as one press; that antenna must come back within RELEASE_RAD of 0 before it can press again.
-Same approach as Pollen's reachy_mini_radio AntennaButton.
+The app holds both antennas at 0 rad. Holding the left antenna pushed left raises the
+volume, pushed right lowers it, at RATE per second for as long as it's held.
+
+Direction convention (from a calibration run, 2026-12-15): for both antennas, a push to the
+user's right reads negative, a push to the left reads positive. Starting/stopping the app with
+the right antenna is handled outside the app, by service/antenna_service.py.
 """
 
 import threading
+import time
 from typing import Callable
 
 from reachy_mini import ReachyMini
 
-NAMES = ("right", "left")  # order of get_present_antenna_joint_positions()
-PRESS_RAD = 0.2
-RELEASE_RAD = 0.05
+LEFT = 1  # index into get_present_antenna_joint_positions() (0 = right)
+PRESS_RAD = 0.1  # a firm push reaches ~0.17-0.2 rad against the motor
+RATE = 0.15  # volume units per second while held (0 -> 1 in ~7 s)
 POLL_S = 0.05
 
 
-class AntennaButton:
-    def __init__(self, reachy_mini: ReachyMini, on_press: Callable[[], None]):
+class AntennaVolume:
+    def __init__(self, reachy_mini: ReachyMini, get_volume: Callable[[], float], set_volume: Callable[[float], None]):
         self.reachy_mini = reachy_mini
-        self.on_press = on_press
+        self.get_volume = get_volume
+        self.set_volume = set_volume
         self.thread: threading.Thread | None = None
         self.stop_event = threading.Event()
 
     def start(self) -> None:
-        # Stiffen the antennas at 0 so they spring back after a push.
+        # Stiffen the antennas at 0 so they spring back when released.
         self.reachy_mini.enable_motors(["right_antenna", "left_antenna"])
         self.reachy_mini.set_target_antenna_joint_positions([0, 0])
         self.thread = threading.Thread(target=self._watch, daemon=True)
         self.thread.start()
 
     def _watch(self) -> None:
-        pressed = [False, False]
+        last = time.monotonic()
         while not self.stop_event.wait(POLL_S):
-            positions = self.reachy_mini.get_present_antenna_joint_positions()
-            for i, name in enumerate(NAMES):
-                pos = abs(positions[i])
-                if not pressed[i] and pos > PRESS_RAD:
-                    pressed[i] = True
-                    print(f"[radio] {name} antenna pressed")
-                    self.on_press()
-                elif pressed[i] and pos < RELEASE_RAD:
-                    pressed[i] = False
+            now = time.monotonic()
+            dt, last = now - last, now
+            pos = self.reachy_mini.get_present_antenna_joint_positions()[LEFT]
+            if pos > PRESS_RAD:
+                self.set_volume(self.get_volume() + RATE * dt)
+            elif pos < -PRESS_RAD:
+                self.set_volume(self.get_volume() - RATE * dt)
 
     def stop(self) -> None:
         self.stop_event.set()
