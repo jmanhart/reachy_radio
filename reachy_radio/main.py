@@ -21,6 +21,7 @@ import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
 
 from reachy_radio.antenna import AntennaButton
+from reachy_radio.mic import MicCapture
 
 # -----------------------------------------------------------------------------
 # Stations. Add more entries here later; `keyword` is reserved for voice control.
@@ -207,15 +208,23 @@ class ReachyRadio(ReachyMiniApp):
             threading.Thread(target=self._stop_via_daemon, daemon=True).start()
             return {"ok": True}
 
-        antenna = AntennaButton(reachy_mini, on_press=player.start_listening)
+        mic = MicCapture(reachy_mini)
+
+        def on_antenna_press() -> None:
+            player.start_listening()
+            mic.capture(LISTEN_SECONDS)
+
+        antenna = AntennaButton(reachy_mini, on_press=on_antenna_press)
 
         print(f"[radio] playing {station['name']} ({station['url']})")
         player.play()
+        mic.start()
         antenna.start()
         try:
             stop_event.wait()
         finally:
             antenna.stop()
+            mic.stop()
             player.stop()
             reachy_mini.media.stop_playing()  # tears down the pipeline, dropping queued audio
             print("[radio] stopped")
