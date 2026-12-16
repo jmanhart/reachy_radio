@@ -3,9 +3,10 @@
 The app holds both antennas at 0 rad. Holding the left antenna pushed left raises the
 volume, pushed right lowers it, at RATE per second for as long as it's held.
 
-Direction convention (from a calibration run, 2026-12-15): for both antennas, a push to the
-user's right reads negative, a push to the left reads positive. Starting/stopping the app with
-the right antenna is handled outside the app, by service/antenna_service.py.
+Direction convention (from a calibration run, 2026-12-15): for both antennas, a push to the user's right reads negative, a push to the left reads positive.
+
+Both antennas held toward the center is the on/off gesture, handled outside the app by
+service/antenna_service.py. While the right antenna is pushed inward too, volume is left alone.
 """
 
 import threading
@@ -14,7 +15,7 @@ from typing import Callable
 
 from reachy_mini import ReachyMini
 
-LEFT = 1  # index into get_present_antenna_joint_positions() (0 = right)
+RIGHT, LEFT = 0, 1  # indices into get_present_antenna_joint_positions()
 PRESS_RAD = 0.1  # a firm push reaches ~0.17-0.2 rad against the motor
 RATE = 0.15  # volume units per second while held (0 -> 1 in ~7 s)
 POLL_S = 0.05
@@ -40,7 +41,10 @@ class AntennaVolume:
         while not self.stop_event.wait(POLL_S):
             now = time.monotonic()
             dt, last = now - last, now
-            pos = self.reachy_mini.get_present_antenna_joint_positions()[LEFT]
+            positions = self.reachy_mini.get_present_antenna_joint_positions()
+            pos = positions[LEFT]
+            if positions[RIGHT] > PRESS_RAD:
+                continue  # both inward: the on/off gesture, not a volume change
             if pos > PRESS_RAD:
                 self.set_volume(self.get_volume() + RATE * dt)
             elif pos < -PRESS_RAD:
