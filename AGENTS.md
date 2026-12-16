@@ -1,0 +1,73 @@
+# Reachy Radio: agent context
+
+Reachy Mini app that streams internet radio (KEXP) out of the robot's speaker.
+Design and roadmap: `plan.md`. Code: `reachy_radio/main.py`.
+
+## Hardware: Reachy Mini **Wireless**
+
+- The app must run **on the robot's CM4**, not the Mac. `request_media_backend = "local"`
+  plays audio on whichever machine runs the process; run it on the Mac and it plays from
+  the Mac's speakers.
+- Host: `reachy-mini.local` (LAN IPv4 seen: `10.0.0.119`; also resolves over IPv6).
+- User: `pollen`. Debian aarch64, kernel `6.18.33+rpt-rpi-v8`.
+- Python venvs: `/venvs/apps_venv` (apps go here), `/venvs/mini_daemon` (SDK daemon; don't touch).
+- SDK on robot: `reachy_mini` 1.16.0.
+- Services: `reachy-mini-daemon.service`, `reachy-mini-bluetooth.service`, `gpio-shutdown-daemon.service`.
+- `sudo` needs a password. Agents can't install system packages; the user runs those commands in an interactive terminal.
+
+## One-time Mac → robot SSH setup (done 2026-12-15)
+
+Run in the user's own terminal (interactive prompts):
+
+```bash
+ssh pollen@reachy-mini.local                         # accept host key, enter robot password, then `exit`
+ssh-copy-id pollen@reachy-mini.local                 # installs ~/.ssh/id_ed25519.pub on the robot
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519       # key has a passphrase; unlock it into the agent/Keychain
+```
+
+The last step lets agents use non-interactive SSH. If `ssh -o BatchMode=yes` fails with
+`Permission denied (publickey,password)`, check `ssh-add -l`: the agent has probably lost the key.
+Re-run the `ssh-add` line.
+
+## System dependency: ffmpeg (needs sudo, user runs it)
+
+```bash
+ssh -t pollen@reachy-mini.local 'sudo apt update && sudo apt install -y ffmpeg'
+```
+
+If ffmpeg is missing, the app raises `RuntimeError("ffmpeg not found on PATH ...")` on start.
+
+## Deploy / update the app (agent can run these)
+
+From the repo root (`~/Developer/reachy/reachy_radio`):
+
+```bash
+rsync -a --exclude '*.egg-info' --exclude __pycache__ --exclude .git ./ pollen@reachy-mini.local:~/reachy_radio/
+ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/pip install -q -e ~/reachy_radio'
+```
+
+The install is editable (`-e`), so later code changes only need the `rsync`. Re-run `pip install` when
+`pyproject.toml` changes (deps, entry points).
+
+Sanity check:
+
+```bash
+ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/python -c "import reachy_radio.main"'
+```
+
+## Run
+
+- First run or debugging: run it in the foreground so `[radio]` logs and ffmpeg errors print:
+  ```bash
+  ssh -t pollen@reachy-mini.local '/venvs/apps_venv/bin/python -m reachy_radio.main'
+  ```
+  Ctrl-C stops it. Audio should stop within ~1 s.
+- Normal use: start it from the Reachy Mini dashboard app list. The `reachy_mini_apps` entry point in
+  `pyproject.toml` registers it there.
+
+## What to check on hardware
+
+- Volume: `VOLUME = 0.6` in `main.py` hasn't been checked on the real speaker. Start low (child user; cap still an open question in `plan.md`).
+- Stutter or gaps: `-re` pacing isn't feeding the SDK queue fast enough. Likely fix: pre-buffer ~1 s.
+- `[radio] decoder ended` while it should be playing: the stream or network failed. Read the ffmpeg stderr above it.
+- CPU: watch `top` on the CM4 while it plays (AAC-LC 160k was chosen to keep decode cheap).
