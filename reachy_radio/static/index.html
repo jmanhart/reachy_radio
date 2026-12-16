@@ -70,7 +70,10 @@
       $("state").className = "state " + status.state;
       $("state-text").textContent = STATE_TEXT[status.state] ?? status.state;
       document.body.classList.toggle("disconnected", status.state === "disconnected");
-      $("meta").textContent = status.on_air_seconds != null ? "On air " + elapsed(status.on_air_seconds) : "";
+      const listenLeft = (status.listening_seconds ?? 0) - (Date.now() - receivedAt) / 1000;
+      $("meta").textContent = listenLeft > 0
+        ? "Listening… " + Math.ceil(listenLeft) + "s (antenna pressed)"
+        : status.on_air_seconds != null ? "On air " + elapsed(status.on_air_seconds) : "";
       $("play").disabled = status.state === "playing" || status.state === "connecting";
       $("pause").disabled = status.state !== "playing";
       $("stop").disabled = status.state === "stopped";
