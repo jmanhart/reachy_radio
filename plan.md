@@ -1,7 +1,7 @@
 # Reachy Radio: plan
 
 ## Goal
-An internet radio for Reachy Mini Wireless that runs unattended on the CM4. The only network traffic is the stream itself.
+An internet radio for Reachy Mini Wireless that runs unattended on the CM4. Network traffic: the stream itself, plus station-directory (Radio Browser) lookups only when someone searches.
 
 ## Step 1 (done): play KEXP
 - `STATIONS` list at the top of `main.py` (name, voice keyword, url). KEXP only for now.

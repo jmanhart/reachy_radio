@@ -42,12 +42,18 @@ If ffmpeg is missing, the app raises `RuntimeError("ffmpeg not found on PATH ...
 From the repo root (`~/Developer/reachy/reachy_radio`):
 
 ```bash
-rsync -a --exclude '*.egg-info' --exclude __pycache__ --exclude .git ./ pollen@reachy-mini.local:~/reachy_radio/
+scripts/deploy.sh   # builds web/, rsyncs (without web/), restarts the app only if it's running
+```
+
+First install only (and whenever `pyproject.toml` changes: deps, entry points):
+
+```bash
 ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/pip install -q -e ~/reachy_radio'
 ```
 
-The install is editable (`-e`), so later code changes only need the `rsync`. Re-run `pip install` when
-`pyproject.toml` changes (deps, entry points).
+The install is editable (`-e`), so later changes only need `deploy.sh`. pnpm isn't installed globally on
+the Mac; the script runs it via `npx -y pnpm@11.10.0`. A restart resets volume to `VOLUME` (0.6): turn it
+down again right after a deploy if someone is nearby.
 
 Sanity check (run from `/tmp`; see the `~` gotcha below):
 
@@ -76,20 +82,38 @@ ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import 
   Only one app runs at a time through the daemon. A manual `python -m` run is outside the daemon and
   can overlap with a daemon-started copy (two streams at once). Stop one before starting the other.
 
-## Status page
+## The page (web/) and its API
 
 `custom_app_url = "http://0.0.0.0:8043"` makes the SDK start a FastAPI server while the app runs. It serves
-`reachy_radio/static/index.html` at `/`, and `run()` adds these routes:
-- `GET /api/status`: `station`, `state` (connecting/playing/paused/stopped), `on_air_seconds`, `volume`, `max_volume`.
+`reachy_radio/static/index.html` at `/` and everything else in `static/` **only under `/static/`**, so the
+Vite build uses `base: "/static/"`. No other routes exist: the page switches tabs in state, never in the URL.
+
+`web/` is Vite + React + TS on [manhart-ui](https://github.com/jmanhart/manhart-ui) (tokens + components,
+all four themes: dark/orange/metal/light). `pnpm -C web build` writes `reachy_radio/static/` (gitignored).
+`pnpm -C web dev` serves the page on the Mac and proxies `/api` to the robot (`ROBOT_URL` overrides).
+manhart-ui has no slider and no play/pause/stop/star icons yet; those are local (`web/src/icons.tsx`,
+native range input in `styles.css`).
+
+`run()` adds these routes:
+- `GET /api/status`: `station` (object, below), `state` (connecting/playing/paused/stopped), `on_air_seconds`,
+  `volume`, `max_volume`, `page_version`.
+- `POST /api/tune {station}`: switch stream and play; remembered as the last station.
+- `GET /api/stations` / `POST /api/stations {station}` / `DELETE /api/stations/{id}`: starred list.
+- `GET /api/search?q=`: Radio Browser (`directory.py`) by name and tag. Hidden as unplayable: HLS streams
+  (e.g. BBC Radio 6 Music), over 192 kbps, failed last health check. 502 if the directory is unreachable.
 - `POST /api/play` | `/api/pause` | `/api/stop`: each returns the new status. Pause keeps the decoder running and drops
   samples (resume is instant and live). Stop kills ffmpeg, so there's no network traffic until play.
 - `POST /api/volume {"value": 0..1}`: runtime gain, clamped to `MAX_VOLUME`. Resets to `VOLUME` on app restart.
 - `POST /api/disconnect`: asks the daemon (`127.0.0.1:8000/api/apps/stop-current-app`) to stop the app, so
   the daemon's state stays correct. Falls back to `self.stop()` if the daemon can't be reached.
 
+A station is `{id, name, url, favicon, codec, bitrate, country}`; `id` is the Radio Browser `stationuuid`.
+Starred stations and the last station played live in `~/.local/share/reachy_radio/stations.json` on the
+robot (`stations.py`, write-then-rename). The app starts on the last station played (KEXP the first time),
+including when the antenna gesture starts it.
+
 Open it at
 `http://reachy-mini.local:8043/` or by clicking the app in the Reachy Mini app. Don't use 8042: Pollen's radio uses it.
-Static files are served straight from the editable install, so after an `rsync` you only need to restart the app.
 
 ## Antenna controls (no voice control: dropped on purpose)
 
