@@ -1,11 +1,12 @@
-import { Button } from "manhart-ui";
+import type { CSSProperties } from "react";
+import { Badge, Button } from "manhart-ui";
 import { api, type Status } from "./api";
-import { PauseIcon, PlayIcon, StarIcon, StopIcon } from "./icons";
+import { PauseIcon, PlayIcon, StarIcon, StopIcon, VolumeHighIcon, VolumeLowIcon } from "./icons";
 import { StationLogo } from "./StationLogo";
 
 const STATE_TEXT: Record<Status["state"], string> = {
-  connecting: "Connecting…",
-  playing: "Playing",
+  connecting: "Connecting",
+  playing: "Live",
   paused: "Paused",
   stopped: "Stopped",
 };
@@ -32,75 +33,79 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
     .filter(Boolean)
     .join(" · ");
   const shownState = connected ? state : "disconnected";
+  const label = connected ? STATE_TEXT[state] : "App stopped";
+  const time = connected && state === "playing" && onAirSeconds != null ? ` ${onAir(onAirSeconds)}` : "";
+  const playing = state === "playing";
+  const volume = Math.round(status.volume * 100);
+  const maxVolume = Math.round(status.max_volume * 100);
 
   return (
     <section className="now-playing" aria-label="Now playing">
       <div className="now-playing__station">
-        <StationLogo station={station} size={56} />
+        <StationLogo station={station} size={64} />
         <div className="now-playing__text">
-          <h1 className="now-playing__name">{station.name}</h1>
-          {details && <p className="now-playing__details">{details}</p>}
+          <div className="now-playing__title">
+            <h1 className="now-playing__name">{station.name}</h1>
+            <button
+              type="button"
+              className="star-button"
+              aria-pressed={starred}
+              aria-label={starred ? `Unstar ${station.name}` : `Star ${station.name}`}
+              onClick={onToggleStar}
+              disabled={!connected}
+            >
+              <StarIcon filled={starred} size={20} />
+            </button>
+          </div>
+          <p className="now-playing__details">
+            <Badge
+              size="small"
+              interactive={false}
+              className="now-playing__badge"
+              icon={<span className={`dot dot--${shownState}`} />}
+              text={`${label}${time}`}
+            />
+            {details && <span>{details}</span>}
+          </p>
         </div>
-        <button
-          type="button"
-          className="star-button"
-          aria-pressed={starred}
-          aria-label={starred ? `Unstar ${station.name}` : `Star ${station.name}`}
-          onClick={onToggleStar}
-          disabled={!connected}
-        >
-          <StarIcon filled={starred} size={22} />
-        </button>
       </div>
-
-      <p className="now-playing__state">
-        <span className={`dot dot--${shownState}`} />
-        {connected ? STATE_TEXT[state] : "App stopped"}
-        {connected && onAirSeconds != null && <span className="now-playing__time">On air {onAir(onAirSeconds)}</span>}
-      </p>
 
       {connected ? (
         <>
           <div className="transport">
             <Button
-              variant="secondary"
-              size="medium"
-              iconLeft={<PlayIcon />}
-              disabled={state === "playing" || state === "connecting"}
-              onClick={() => api.play().then(onStatus)}
+              className="transport__main"
+              variant="primary"
+              aria-label={playing ? "Pause" : "Play"}
+              loading={state === "connecting"}
+              disabled={state === "connecting"}
+              onClick={() => (playing ? api.pause() : api.play()).then(onStatus)}
             >
-              Play
+              {playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
             </Button>
             <Button
-              variant="secondary"
-              size="medium"
-              iconLeft={<PauseIcon />}
-              disabled={state !== "playing"}
-              onClick={() => api.pause().then(onStatus)}
-            >
-              Pause
-            </Button>
-            <Button
-              variant="secondary"
-              size="medium"
-              iconLeft={<StopIcon />}
+              className="transport__stop"
+              variant="tertiary"
+              aria-label="Stop"
               disabled={state === "stopped"}
               onClick={() => api.stop().then(onStatus)}
             >
-              Stop
+              <StopIcon size={18} />
             </Button>
           </div>
 
           <label className="volume">
-            <span>Volume</span>
+            <VolumeLowIcon size={20} />
             <input
               type="range"
+              aria-label="Volume"
               min={0}
-              max={Math.round(status.max_volume * 100)}
-              value={Math.round(status.volume * 100)}
+              max={maxVolume}
+              value={volume}
+              style={{ "--fill": `${(volume / maxVolume) * 100}%` } as CSSProperties}
               onChange={(e) => api.volume(Number(e.target.value) / 100).then(onStatus)}
             />
-            <output>{Math.round(status.volume * 100)}</output>
+            <VolumeHighIcon size={20} />
           </label>
         </>
       ) : (
