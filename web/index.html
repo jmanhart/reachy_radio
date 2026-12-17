@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Reachy Radio</title>
+    <script>
+      // Apply the saved theme before first paint (same key as manhart-ui's ThemeToggle).
+      try {
+        const theme = localStorage.getItem("manhart-theme");
+        if (theme) document.documentElement.setAttribute("data-theme", theme);
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
