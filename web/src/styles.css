@@ -208,6 +208,22 @@ body {
 }
 
 /* ---- Station lists ---- */
+/* Starred / search live inside the player card, under the controls. */
+.now-playing__browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--divider);
+}
+
+/* Results scroll inside the card instead of growing the page. */
+.stations-scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .panel {
   display: flex;
   flex-direction: column;

@@ -43,13 +43,7 @@ export function App() {
           starred={favoriteIds.has(status.station.id)}
           onStatus={apply}
           onToggleStar={() => toggleStar(status.station)}
-        />
-      )}
-
-      {connected && status && (
-        <>
-          <DanceCard status={status} onStatus={apply} />
-
+        >
           <SegmentedControl<Tab>
             aria-label="Stations"
             fullWidth
@@ -60,16 +54,23 @@ export function App() {
               { value: "search", label: "Search" },
             ]}
           />
-
           {tab === "starred" ? (
-            favorites.length ? (
-              <StationList stations={favorites} {...listProps} />
-            ) : (
-              <p className="panel__hint">No starred stations yet. Find one in Search and tap ☆.</p>
-            )
+            <div className="stations-scroll">
+              {favorites.length ? (
+                <StationList stations={favorites} {...listProps} />
+              ) : (
+                <p className="panel__hint">No starred stations yet. Find one in Search and tap ☆.</p>
+              )}
+            </div>
           ) : (
             <SearchPanel {...listProps} />
           )}
+        </NowPlaying>
+      )}
+
+      {connected && status && (
+        <>
+          <DanceCard status={status} onStatus={apply} />
 
           <footer className="app__footer">
             <Button variant="tertiary" size="small" onClick={() => api.disconnect()}>

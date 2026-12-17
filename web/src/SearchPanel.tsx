@@ -42,21 +42,23 @@ export function SearchPanel(props: Props) {
   return (
     <div className="panel">
       <SearchBar value={query} onValueChange={setQuery} placeholder="Station name or genre" size="medium" />
-      {result.kind === "idle" && <p className="panel__hint">Try a station like “KEXP” or a genre like “jazz”.</p>}
-      {result.kind === "loading" && (
-        <div className="panel__loading" aria-label="Searching">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} height={56} radius="var(--radius-md)" />
+      <div className="stations-scroll">
+        {result.kind === "idle" && <p className="panel__hint">Try a station like “KEXP” or a genre like “jazz”.</p>}
+        {result.kind === "loading" && (
+          <div className="panel__loading" aria-label="Searching">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} height={56} radius="var(--radius-md)" />
+            ))}
+          </div>
+        )}
+        {result.kind === "error" && <p className="panel__hint">Couldn’t reach the station directory. Try again.</p>}
+        {result.kind === "done" &&
+          (result.stations.length ? (
+            <StationList stations={result.stations} {...props} />
+          ) : (
+            <p className="panel__hint">No stations found for “{query.trim()}”.</p>
           ))}
-        </div>
-      )}
-      {result.kind === "error" && <p className="panel__hint">Couldn’t reach the station directory. Try again.</p>}
-      {result.kind === "done" &&
-        (result.stations.length ? (
-          <StationList stations={result.stations} {...props} />
-        ) : (
-          <p className="panel__hint">No stations found for “{query.trim()}”.</p>
-        ))}
+      </div>
     </div>
   );
 }
