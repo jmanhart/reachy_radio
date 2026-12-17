@@ -121,6 +121,60 @@ body {
   opacity: 0.85;
 }
 
+/* ---- Waking up (off → on) ---- */
+/* Eyes pop open with a small overshoot; antennas lift from their droop. */
+.reachy--waking .reachy__eyes {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: eyes-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) 0.15s both;
+}
+
+.sleep--waking .reachy__antenna--left {
+  animation: antenna-lift-left 0.6s ease-out both;
+}
+
+.sleep--waking .reachy__antenna--right {
+  animation: antenna-lift-right 0.6s ease-out both;
+}
+
+/* The nap UI steps back while Reachy wakes. */
+.sleep--waking .sleep__figure .reachy {
+  animation: none;
+}
+
+.sleep--waking .sleep__title,
+.sleep--waking .sleep__hint {
+  animation: fade-in 0.3s ease-out both;
+}
+
+.sleep--waking .sleep__button {
+  visibility: hidden;
+}
+
+@keyframes eyes-pop {
+  from {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes antenna-lift-left {
+  from {
+    transform: rotate(-20deg);
+  }
+}
+
+@keyframes antenna-lift-right {
+  from {
+    transform: rotate(20deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes reachy-breathe {
   50% {
     transform: scaleY(0.97);
@@ -210,6 +264,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  animation: come-online 0.5s ease-out 0.08s both;
 }
 
 .dance__title {
@@ -547,6 +602,15 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  animation: come-online 0.45s ease-out both;
+}
+
+/* Player and dance cards ease in when the app comes online (and on first load). */
+@keyframes come-online {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
 }
 
 .now-playing__station {
@@ -633,7 +697,11 @@ body {
   .dot--playing,
   .reachy,
   .reachy *,
-  .sleep__z {
+  .sleep__z,
+  .sleep__title,
+  .sleep__hint,
+  .now-playing,
+  .dance {
     animation: none !important;
   }
 
