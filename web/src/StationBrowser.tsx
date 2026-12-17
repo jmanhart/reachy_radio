@@ -59,33 +59,35 @@ export function StationBrowser({ favorites, ...listProps }: Props) {
           Saved ({favorites.length})
         </button>
       </div>
-      <div className="stations-scroll">
-        {showSaved ? (
-          favorites.length ? (
-            <StationList stations={favorites} {...listProps} />
+      {/* Nothing below the bar until there's something to show: saved list, a search, or its outcome. */}
+      {(showSaved || result.kind !== "idle") && (
+        <div className="stations-scroll">
+          {showSaved ? (
+            favorites.length ? (
+              <StationList stations={favorites} {...listProps} />
+            ) : (
+              <p className="panel__hint">Nothing saved yet. Search for a station and tap ☆.</p>
+            )
           ) : (
-            <p className="panel__hint">Nothing saved yet. Search for a station and tap ☆.</p>
-          )
-        ) : (
-          <>
-            {result.kind === "idle" && <p className="panel__hint">Try a station like “KEXP” or a genre like “jazz”.</p>}
-            {result.kind === "loading" && (
-              <div className="panel__loading" aria-label="Searching">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} height={56} radius="var(--radius-md)" />
+            <>
+              {result.kind === "loading" && (
+                <div className="panel__loading" aria-label="Searching">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} height={56} radius="var(--radius-md)" />
+                  ))}
+                </div>
+              )}
+              {result.kind === "error" && <p className="panel__hint">Couldn’t reach the station directory. Try again.</p>}
+              {result.kind === "done" &&
+                (result.stations.length ? (
+                  <StationList stations={result.stations} {...listProps} />
+                ) : (
+                  <p className="panel__hint">No stations found for “{query.trim()}”.</p>
                 ))}
-              </div>
-            )}
-            {result.kind === "error" && <p className="panel__hint">Couldn’t reach the station directory. Try again.</p>}
-            {result.kind === "done" &&
-              (result.stations.length ? (
-                <StationList stations={result.stations} {...listProps} />
-              ) : (
-                <p className="panel__hint">No stations found for “{query.trim()}”.</p>
-              ))}
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
