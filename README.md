@@ -33,8 +33,13 @@ tags:
 ## Install
 
 Built for the **Reachy Mini Wireless**: the app runs on the robot itself, so audio comes out of
-its speaker. You need SSH access to the robot (`pollen@reachy-mini.local`) and, on your computer,
-Node 20.19+ to build the page.
+its speaker.
+
+**From the app store:** in the Reachy Mini app, open **Applications → Discover apps**, find
+**reachy_radio** ([Space](https://huggingface.co/spaces/manhart/reachy_radio)) and install it.
+
+**From source** (to hack on it): you need SSH access to the robot (`pollen@reachy-mini.local`) and,
+on your computer, Node 20.19+ to build the page.
 
 ```bash
 # 1. Get the code, build the page and copy it to the robot
@@ -71,8 +76,16 @@ sudo loginctl enable-linger pollen   # keeps it running after logout and across 
 
 ## Update
 
+Store installs: **Update** in the Reachy Mini app. From source:
+
 ```bash
 git pull && scripts/deploy.sh   # rebuilds, copies, and restarts the app if it's running
+```
+
+## Publish a new version
+
+```bash
+scripts/publish.sh   # uploads the committed repo to the Hugging Face Space (needs `hf auth login`)
 ```
 
 ## Develop
