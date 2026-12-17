@@ -30,7 +30,7 @@ export function App() {
       <header className="app__header">
         <h1 className="app__title">
           <ReachyFigure variant="head" className="app__mascot" />
-          Reachy Radio
+          <span className="app__title-text">Reachy Radio</span>
         </h1>
       </header>
 
