@@ -44,3 +44,23 @@ export const StarIcon = ({ filled = false, ...props }: IconProps & { filled?: bo
     />
   </Svg>
 );
+
+export const VolumeLowIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 9.5v5a1 1 0 0 0 1 1h3l4.4 3.7a.9.9 0 0 0 1.6-.7V5.5a.9.9 0 0 0-1.6-.7L8 8.5H5a1 1 0 0 0-1 1Z" />
+    <path d="M16.5 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" />
+  </Svg>
+);
+
+export const VolumeHighIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M2 9.5v5a1 1 0 0 0 1 1h3l4.4 3.7a.9.9 0 0 0 1.6-.7V5.5a.9.9 0 0 0-1.6-.7L6 8.5H3a1 1 0 0 0-1 1Z" />
+    <path
+      d="M14.5 9a4 4 0 0 1 0 6M17.5 6a8 8 0 0 1 0 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
