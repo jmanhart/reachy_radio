@@ -46,6 +46,108 @@ body {
   color: var(--text-primary);
 }
 
+/* ---- Off state: Reachy asleep ---- */
+.sleep {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.sleep__figure {
+  position: relative;
+  height: 120px;
+  margin-bottom: var(--space-3);
+  color: var(--text-primary);
+}
+
+.sleep__figure .reachy {
+  height: 100%;
+  animation: reachy-breathe 4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+/* Z's drift up and fade from just right of the head, one after another. */
+.sleep__z {
+  position: absolute;
+  left: 78%;
+  top: 22%;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  opacity: 0;
+  animation: sleep-z 3.6s ease-out infinite;
+}
+
+.sleep__z--1 {
+  font-size: 0.8rem;
+}
+
+.sleep__z--2 {
+  font-size: 1rem;
+  animation-delay: 1.2s;
+}
+
+.sleep__z--3 {
+  font-size: 1.25rem;
+  animation-delay: 2.4s;
+}
+
+.sleep__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sleep__hint {
+  margin: 0 0 var(--space-4);
+  font-size: 0.875rem;
+  color: var(--text-tertiary);
+}
+
+/* Inverted like the play button: the card's own surface matches the default primary fill. */
+.sleep__button,
+.sleep__button:hover:not(:disabled) {
+  min-width: 9rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--text-primary);
+  color: var(--surface000);
+}
+
+.sleep__button:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+@keyframes reachy-breathe {
+  50% {
+    transform: scaleY(0.97);
+  }
+}
+
+@keyframes sleep-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -40px);
+  }
+}
+
+/* Title mascot dozes too while the app is off. */
+.app__mascot.app__mascot--asleep .reachy__head,
+.app__mascot.app__mascot--asleep .reachy__antenna--left,
+.app__mascot.app__mascot--asleep .reachy__antenna--right {
+  animation: none;
+}
+
 /* App power: "Power up" when off; "Connected" when on, turning into "Stop" on hover/focus. */
 .power {
   flex-shrink: 0;
@@ -486,12 +588,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.now-playing__hint {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--text-tertiary);
-}
-
 .dot {
   display: block;
   width: 7px;
@@ -510,10 +606,6 @@ body {
   background: var(--amber300);
 }
 
-.dot--disconnected {
-  background: var(--red300);
-}
-
 @keyframes pulse {
   50% {
     opacity: 0.4;
@@ -522,8 +614,14 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .dot--playing,
-  .reachy * {
+  .reachy,
+  .reachy *,
+  .sleep__z {
     animation: none !important;
+  }
+
+  .sleep__z {
+    display: none;
   }
 }
 

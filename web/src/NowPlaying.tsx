@@ -20,7 +20,6 @@ function onAir(seconds: number) {
 
 interface Props {
   status: Status;
-  connected: boolean;
   onAirSeconds: number | null;
   starred: boolean;
   onStatus: (status: Status) => void;
@@ -29,14 +28,13 @@ interface Props {
   children?: ReactNode;
 }
 
-export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus, onToggleStar, children }: Props) {
+/** The player while the app is running (the sleeping card covers the off state). */
+export function NowPlaying({ status, onAirSeconds, starred, onStatus, onToggleStar, children }: Props) {
   const { station, state } = status;
   const details = [station.codec, station.bitrate && `${station.bitrate} kbps`, station.country]
     .filter(Boolean)
     .join(" · ");
-  const shownState = connected ? state : "disconnected";
-  const label = connected ? STATE_TEXT[state] : "App stopped";
-  const time = connected && state === "playing" && onAirSeconds != null ? ` ${onAir(onAirSeconds)}` : "";
+  const time = state === "playing" && onAirSeconds != null ? ` ${onAir(onAirSeconds)}` : "";
   const playing = state === "playing";
   const volume = Math.round(status.volume * 100);
   const maxVolume = Math.round(status.max_volume * 100);
@@ -54,15 +52,14 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
               aria-pressed={starred}
               aria-label={starred ? `Unstar ${station.name}` : `Star ${station.name}`}
               onClick={onToggleStar}
-              disabled={!connected}
             >
               <StarIcon filled={starred} size={20} />
             </button>
           </div>
           <p className="now-playing__details">
             <span className="now-playing__state">
-              <span className={`dot dot--${shownState}`} />
-              {label}
+              <span className={`dot dot--${state}`} />
+              {STATE_TEXT[state]}
               {time}
             </span>
             {details && <span>{details}</span>}
@@ -70,45 +67,41 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
         </div>
       </div>
 
-      {connected ? (
-        <div className="controls">
-          <Button
-            className="transport__main"
-            variant="primary"
-            aria-label={playing ? "Pause" : "Play"}
-            loading={state === "connecting"}
-            disabled={state === "connecting"}
-            onClick={() => (playing ? api.pause() : api.play()).then(onStatus)}
-          >
-            {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
-          </Button>
-          <Button
-            className="transport__stop"
-            variant="tertiary"
-            aria-label="Stop"
-            disabled={state === "stopped"}
-            onClick={() => api.stop().then(onStatus)}
-          >
-            <StopIcon size={16} />
-          </Button>
-          <label className="volume">
-            <VolumeLowIcon size={20} />
-            <input
-              type="range"
-              aria-label="Volume"
-              min={0}
-              max={maxVolume}
-              value={volume}
-              style={{ "--fill": `${(volume / maxVolume) * 100}%` } as CSSProperties}
-              onChange={(e) => api.volume(Number(e.target.value) / 100).then(onStatus)}
-            />
-            <VolumeHighIcon size={20} />
-          </label>
-        </div>
-      ) : (
-        <p className="now-playing__hint">The radio app is off. Press Power up to start it.</p>
-      )}
-      {connected && children && <div className="now-playing__browser">{children}</div>}
+      <div className="controls">
+        <Button
+          className="transport__main"
+          variant="primary"
+          aria-label={playing ? "Pause" : "Play"}
+          loading={state === "connecting"}
+          disabled={state === "connecting"}
+          onClick={() => (playing ? api.pause() : api.play()).then(onStatus)}
+        >
+          {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+        </Button>
+        <Button
+          className="transport__stop"
+          variant="tertiary"
+          aria-label="Stop"
+          disabled={state === "stopped"}
+          onClick={() => api.stop().then(onStatus)}
+        >
+          <StopIcon size={16} />
+        </Button>
+        <label className="volume">
+          <VolumeLowIcon size={20} />
+          <input
+            type="range"
+            aria-label="Volume"
+            min={0}
+            max={maxVolume}
+            value={volume}
+            style={{ "--fill": `${(volume / maxVolume) * 100}%` } as CSSProperties}
+            onChange={(e) => api.volume(Number(e.target.value) / 100).then(onStatus)}
+          />
+          <VolumeHighIcon size={20} />
+        </label>
+      </div>
+      {children && <div className="now-playing__browser">{children}</div>}
     </Card>
   );
 }
