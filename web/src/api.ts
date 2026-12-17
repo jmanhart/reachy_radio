@@ -1,0 +1,54 @@
+// The app's HTTP API (reachy_radio/main.py). Same origin: the robot serves this page.
+
+export interface Station {
+  id: string;
+  name: string;
+  url: string;
+  favicon: string | null;
+  codec: string | null;
+  bitrate: number | null;
+  country: string | null;
+}
+
+export type PlayerState = "stopped" | "connecting" | "playing" | "paused";
+
+export interface Status {
+  station: Station;
+  state: PlayerState;
+  /** Seconds since audio started; null when not on air. Seconds, not a timestamp: clocks differ. */
+  on_air_seconds: number | null;
+  volume: number;
+  max_volume: number;
+  /** Changes on every deploy; the page reloads itself when it sees a new value. */
+  page_version: number;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!response.ok) throw new Error(`${init?.method ?? "GET"} ${path}: ${response.status}`);
+  return response.json();
+}
+
+const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const api = {
+  status: () => request<Status>("/api/status"),
+  play: () => post<Status>("/api/play"),
+  pause: () => post<Status>("/api/pause"),
+  stop: () => post<Status>("/api/stop"),
+  volume: (value: number) => post<Status>("/api/volume", { value }),
+  tune: (station: Station) => post<Status>("/api/tune", station),
+  disconnect: () => post<{ ok: boolean }>("/api/disconnect"),
+  favorites: () => request<{ favorites: Station[] }>("/api/stations").then((r) => r.favorites),
+  star: (station: Station) => post<{ favorites: Station[] }>("/api/stations", station).then((r) => r.favorites),
+  unstar: (id: string) =>
+    request<{ favorites: Station[] }>(`/api/stations/${encodeURIComponent(id)}`, { method: "DELETE" }).then(
+      (r) => r.favorites,
+    ),
+  search: (q: string, signal: AbortSignal) =>
+    request<{ results: Station[] }>(`/api/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => r.results),
+};

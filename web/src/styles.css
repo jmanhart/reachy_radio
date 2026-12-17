@@ -1,0 +1,223 @@
+/* App layout on top of manhart-ui tokens. Every color/space/radius is a token var,
+   so all four themes (dark, orange, metal, light) work without per-theme rules. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--surface000);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app__title {
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.app__footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+}
+
+/* ---- Station logo ---- */
+.logo {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface100);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- Now playing ---- */
+.now-playing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface100);
+  border: var(--border-width) solid var(--divider);
+}
+
+.now-playing__station {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.now-playing__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.now-playing__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--h3-size);
+  font-weight: var(--h3-weight);
+  line-height: var(--h3-line-height);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-playing__details,
+.now-playing__hint {
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  color: var(--text-tertiary);
+}
+
+.now-playing__state {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.now-playing__time {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.dot--playing {
+  background: var(--green300);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.dot--connecting,
+.dot--paused {
+  background: var(--amber300);
+}
+
+.dot--disconnected {
+  background: var(--red300);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot--playing {
+    animation: none;
+  }
+}
+
+/* ---- Controls ---- */
+.transport {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.transport .mui-button {
+  min-width: 0;
+  min-height: 44px; /* touch target */
+  padding-inline: var(--space-2);
+  justify-content: center;
+}
+
+.star-button {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.star-button[aria-pressed="true"] {
+  color: var(--amber300);
+}
+
+.star-button:hover:not(:disabled) {
+  background: var(--surface100);
+}
+
+.star-button:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.star-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Volume: manhart-ui has no slider yet, so a native range styled with tokens. */
+.volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.volume input {
+  flex: 1;
+  height: 44px; /* touch target; the visible track is drawn by the browser */
+  margin: 0;
+  accent-color: var(--text-primary);
+}
+
+.volume output {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}

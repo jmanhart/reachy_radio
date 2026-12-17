@@ -1,0 +1,46 @@
+// Transport + star glyphs. manhart-ui has none of these yet; same IconProps shape as its icons.
+import type { IconProps } from "manhart-ui";
+
+function Svg({ size = "1em", "aria-hidden": ariaHidden = true, children, ...props }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="currentColor"
+      aria-hidden={ariaHidden}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const PlayIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z" />
+  </Svg>
+);
+
+export const PauseIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <rect x="5" y="4" width="5" height="16" rx="1.5" />
+    <rect x="14" y="4" width="5" height="16" rx="1.5" />
+  </Svg>
+);
+
+export const StopIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <rect x="5" y="5" width="14" height="14" rx="2" />
+  </Svg>
+);
+
+export const StarIcon = ({ filled = false, ...props }: IconProps & { filled?: boolean }) => (
+  <Svg {...props} fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8}>
+    <path
+      strokeLinejoin="round"
+      d="m12 3.5 2.6 5.3 5.9.86-4.25 4.14 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.66l5.9-.86L12 3.5Z"
+    />
+  </Svg>
+);
