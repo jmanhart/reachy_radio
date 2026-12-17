@@ -55,11 +55,9 @@ body {
 
 .dance__title {
   margin: 0;
-  font-size: var(--label-size);
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
-  font-weight: 500;
-  color: var(--text-secondary);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .dance__levels {
@@ -108,9 +106,26 @@ body {
   font-weight: 500;
 }
 
-.dance__off {
-  align-self: center;
-  min-width: 7rem;
+.dance__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.dance__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  transform-origin: 50% 0;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.dance__options--off {
+  opacity: 0.4;
+  transform: scale(0.97);
 }
 
 /* ---- Reachy figure ---- */
