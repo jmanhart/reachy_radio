@@ -30,7 +30,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
-from reachy_mini import ReachyMini
+from reachy_mini import MoveBusyError, ReachyMini
+from reachy_mini.reachy_mini import INIT_HEAD_POSE
 from reachy_mini.utils import create_head_pose
 from reachy_mini_dances_library.collection.dance import AVAILABLE_MOVES
 
@@ -86,6 +87,11 @@ MAX_ANTENNA_SPEED = math.radians(150)
 INWARD_SPREAD_MAX = 0.06
 OUTWARD_SPREAD_MAX = 0.3
 ANTENNA_STYLES = ("sway", "slow_sway", "bounce")
+# Center view: head level and facing forward, body forward, antennas straight up. A fixed pose,
+# never read back from the sensors: re-reading "center" from the measured pose let gravity sag and
+# mid-dance app restarts walk it to 20° tilt / 12° down (measured 2026-12-17).
+HOME_HEAD = INIT_HEAD_POSE
+ZERO_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -130,9 +136,8 @@ class Dancer:
         self.previous: Phrase | None = None
         self.drift = [SlowNoise(0.04, 0.12) for _ in range(3)]  # roll, pitch, yaw
         self.ear = [SlowNoise(0.15, 0.4) for _ in range(2)]  # per-antenna wobble
-        self.neutral_head: np.ndarray | None = None  # captured when motion starts
-        self.neutral_body = 0.0
-        self.last_head = np.zeros(6)  # x, y, z, roll, pitch, yaw offsets actually sent
+        self.zero_requested = True  # first thing the loop does: glide to center
+        self.last_head = np.zeros(6)  # x, y, z, roll, pitch, yaw offsets from HOME_HEAD actually sent
         self.last_antennas = np.zeros(2)
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
@@ -143,27 +148,39 @@ class Dancer:
                 raise ValueError(f"unknown level {level!r}")
             if level != self.level:
                 self.level = level
-                # Switch to the new level's moves now (crossfaded), not at the end of the phrase.
-                self.previous = self.phrase
-                self.phrase = self._new_phrase(self.phase, self.phrase.move)
+                self.zero_requested = True  # new level starts from center, with its own moves
         if pattern is not None:
             if pattern not in PATTERNS:
                 raise ValueError(f"unknown pattern {pattern!r}")
             if pattern != self.pattern:
                 self.next_burst = time.monotonic() + random.uniform(*REST_S)
+                self.zero_requested = True
             self.pattern = pattern
 
     def start(self) -> None:
-        # Antennas stiff at 0 so they spring back after a push; the head keeps its daemon pose.
         self.reachy_mini.enable_motors()
-        self.reachy_mini.set_target_antenna_joint_positions([0, 0])
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
     def stop(self) -> None:
         self.stop_event.set()
         if self.thread:
-            self.thread.join(timeout=1)
+            self.thread.join(timeout=ZERO_S + 1)
+        self._zero()  # leave the robot centered for whatever runs next
+
+    def _zero(self) -> None:
+        """Glide head, body and antennas to center (min-jerk: smooth and quiet), then restart the dance from there."""
+        self.flourishes.cancel()
+        try:
+            self.reachy_mini.goto_target(head=HOME_HEAD, antennas=[0, 0], body_yaw=0.0, duration=ZERO_S)
+        except MoveBusyError:
+            # Another move (dashboard, daemon) owns the motors right now; snap there instead.
+            self.reachy_mini.set_target(head=HOME_HEAD, antennas=[0, 0], body_yaw=0.0)
+        self.amount = 0.0
+        self.last_head = np.zeros(6)
+        self.last_antennas = np.zeros(2)
+        self.previous = None
+        self.phrase = self._new_phrase(self.phase, self.phrase.move)
 
     def status(self) -> dict:
         bpm, _, confidence = self.tracker.snapshot()
@@ -209,6 +226,11 @@ class Dancer:
     def _run(self) -> None:
         last = time.monotonic()
         while not self.stop_event.wait(1 / RATE_HZ):
+            if self.zero_requested:
+                self.zero_requested = False
+                self._zero()
+                last = time.monotonic()
+                continue
             now = time.monotonic()
             dt, last = now - last, now
             bpm, beat_time, confidence = self.tracker.snapshot()
@@ -237,13 +259,9 @@ class Dancer:
 
             if self.amount == 0 and flourish is None:
                 if not was_still:
-                    self._land()  # back exactly on the starting pose, then leave the motors alone
+                    self._zero()  # came to rest: back to center, then leave the motors alone
+                    last = time.monotonic()
                 continue
-            if was_still:
-                self.neutral_head = self.reachy_mini.get_current_head_pose()
-                self.neutral_body = self.reachy_mini.get_current_joint_positions()[0][0]
-                self.last_head = np.zeros(6)
-                self.last_antennas = np.zeros(2)
 
             head, antennas, body = self._dance(level, now) if level else (np.zeros(6), np.zeros(2), 0.0)
             head, antennas, body = head * self.amount, antennas * self.amount, body * self.amount
@@ -310,15 +328,8 @@ class Dancer:
         self.last_antennas = antennas
 
         x, y, z, roll, pitch, yaw = head
-        assert self.neutral_head is not None
         self.reachy_mini.set_target(
-            head=self.neutral_head @ create_head_pose(x, y, z, roll, pitch, yaw, degrees=False),
+            head=HOME_HEAD @ create_head_pose(x, y, z, roll, pitch, yaw, degrees=False),
             antennas=list(antennas),
-            body_yaw=self.neutral_body + body,
+            body_yaw=body,
         )
-
-    def _land(self) -> None:
-        assert self.neutral_head is not None
-        self.reachy_mini.set_target(head=self.neutral_head, antennas=[0, 0], body_yaw=self.neutral_body)
-        self.last_head = np.zeros(6)
-        self.last_antennas = np.zeros(2)
