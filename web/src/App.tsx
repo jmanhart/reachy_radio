@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Station } from "./api";
 import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
 import { PowerButton, usePower } from "./PowerButton";
 import { ReachyFigure } from "./ReachyFigure";
-import { SleepCard } from "./SleepCard";
+import { SleepCard, WAKE_MS } from "./SleepCard";
 import { StationBrowser } from "./StationBrowser";
 import { useStatus } from "./useStatus";
 
@@ -28,19 +28,37 @@ export function App() {
 
   const power = usePower(connected);
 
+  // Off → on: keep the sleeping card up a moment while Reachy wakes, then bring the player in.
+  const [waking, setWaking] = useState(false);
+  const wasConnected = useRef(connected);
+  useEffect(() => {
+    const cameOnline = connected && !wasConnected.current;
+    wasConnected.current = connected;
+    if (!connected) setWaking(false); // dropped mid-wake: back to sleeping, not stuck waking
+    if (!cameOnline) return;
+    setWaking(true);
+    const timer = setTimeout(() => setWaking(false), WAKE_MS);
+    return () => clearTimeout(timer);
+  }, [connected]);
+  const awake = connected && !waking;
+
   return (
     <div className="app">
       <header className="app__header">
         <h1 className="app__title">
-          <ReachyFigure variant="head" asleep={!connected} className={`app__mascot${connected ? "" : " app__mascot--asleep"}`} />
+          <ReachyFigure
+            variant="head"
+            asleep={!connected}
+            className={`app__mascot${connected ? "" : " app__mascot--asleep"}${waking ? " reachy--waking" : ""}`}
+          />
           <span className="app__title-text">Reachy Radio</span>
         </h1>
         <PowerButton power={power} />
       </header>
 
-      {!connected && <SleepCard power={power} />}
+      {!awake && <SleepCard power={power} waking={waking} />}
 
-      {connected && status && (
+      {awake && status && (
         <NowPlaying
           status={status}
           onAirSeconds={onAirSeconds}
@@ -52,7 +70,7 @@ export function App() {
         </NowPlaying>
       )}
 
-      {connected && status && <DanceCard status={status} onStatus={apply} />}
+      {awake && status && <DanceCard status={status} onStatus={apply} />}
     </div>
   );
 }

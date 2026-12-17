@@ -34,11 +34,11 @@ function Head({ antennaLength, asleep }: { antennaLength: number; asleep: boolea
           <path d="M36 36 Q41 40.5 46 36" />
         </>
       ) : (
-        <>
+        <g className="reachy__eyes">
           <rect className="reachy__solid" x="23" y="35.25" width="18" height="2.5" rx="1.25" />
           <circle className="reachy__solid" cx="23.5" cy="36.5" r="7" />
           <circle className="reachy__solid" cx="41" cy="36.5" r="5.5" />
-        </>
+        </g>
       )}
     </g>
   );
