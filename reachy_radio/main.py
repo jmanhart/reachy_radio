@@ -1,6 +1,7 @@
 """Reachy Radio: streams an internet radio station out of Reachy Mini's speaker.
 
-Step 1 (current): start the app -> KEXP plays. Stop the app -> it stops.
+Start the app -> the last station played (KEXP the first time) plays. Stop the app -> it stops.
+Stations are starred and switched from the page; see stations.py.
 
 Audio path:
     ffmpeg (subprocess)  --raw float32 PCM-->  reader thread  --gain-->  push_audio_sample()
@@ -21,15 +22,7 @@ import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
 
 from reachy_radio.antenna import AntennaVolume
-
-# -----------------------------------------------------------------------------
-# Stations. Add more entries here later; `keyword` is reserved for voice control.
-# KEXP official URLs: https://kexp.org/streaming-urls (no MP3 offered anymore).
-# AAC-LC 160k is cheaper to decode than the 64k HE-AACv2 stream (no SBR/PS).
-# -----------------------------------------------------------------------------
-STATIONS = [
-    {"name": "KEXP", "keyword": "kexp", "url": "https://kexp.streamguys1.com/kexp160.aac"},
-]
+from reachy_radio.stations import StationStore, clean
 
 # Software gain applied to every sample (1.0 = stream's own level). Starting value;
 # the status page can change it while the app runs, between 0 and MAX_VOLUME.
@@ -48,8 +41,9 @@ DAEMON_STOP_APP_URL = "http://127.0.0.1:8000/api/apps/stop-current-app"
 
 # Status page served by the SDK from ./static. Its mtime tells open pages to reload after a deploy:
 # the Reachy Mini app keeps the panel's document alive, so old JS would keep polling new data otherwise.
+# Absent in a checkout where the page hasn't been built yet (web/ builds into static/).
 PAGE_FILE = Path(__file__).parent / "static" / "index.html"
-PAGE_VERSION = int(PAGE_FILE.stat().st_mtime)
+PAGE_VERSION = int(PAGE_FILE.stat().st_mtime) if PAGE_FILE.exists() else 0
 
 
 class StreamPlayer:
@@ -60,9 +54,9 @@ class StreamPlayer:
     - stop: the decoder is killed (no network traffic); play starts a fresh one.
     """
 
-    def __init__(self, reachy_mini: ReachyMini, url: str):
+    def __init__(self, reachy_mini: ReachyMini, station: dict):
         self.reachy_mini = reachy_mini
-        self.url = url
+        self.station = station
         self.volume = VOLUME
         self.proc: subprocess.Popen | None = None
         self.thread: threading.Thread | None = None
@@ -90,13 +84,19 @@ class StreamPlayer:
                     # -re: read at real-time speed. push_audio_sample() does not block,
                     # so ffmpeg's pacing is what keeps us from flooding the speaker queue.
                     "-re",
-                    "-i", self.url,
+                    "-i", self.station["url"],
                     "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1",
                 ],
                 stdout=subprocess.PIPE,
             )
             self.thread = threading.Thread(target=self._pump, args=(self.proc,), daemon=True)
             self.thread.start()
+
+    def tune(self, station: dict) -> None:
+        """Switch to another station and play it (also from paused or stopped)."""
+        self.stop()
+        self.station = station
+        self.play()
 
     def pause(self) -> None:
         with self.lock:
@@ -149,15 +149,15 @@ class ReachyRadio(ReachyMiniApp):
         if shutil.which("ffmpeg") is None:
             raise RuntimeError("ffmpeg not found on PATH; install it (apt install ffmpeg / brew install ffmpeg)")
 
-        station = STATIONS[0]
+        store = StationStore()
         reachy_mini.media.start_playing()
-        player = StreamPlayer(reachy_mini, station["url"])
+        player = StreamPlayer(reachy_mini, store.current())
         api = self.settings_app
 
         @api.get("/api/status")
         def status() -> dict:
             return {
-                "station": station["name"],
+                "station": player.station,
                 "state": player.state,
                 # Seconds, not a timestamp: the browser's clock isn't the robot's.
                 "on_air_seconds": None if player.playing_since is None else time.time() - player.playing_since,
@@ -170,6 +170,13 @@ class ReachyRadio(ReachyMiniApp):
         @api.post("/api/play")
         def play() -> dict:
             player.play()
+            return status()
+
+        @api.post("/api/tune")
+        def tune(body: dict) -> dict:
+            station = clean(body)
+            player.tune(station)
+            store.set_last(station)
             return status()
 
         @api.post("/api/pause")
@@ -195,7 +202,7 @@ class ReachyRadio(ReachyMiniApp):
 
         antenna = AntennaVolume(reachy_mini, get_volume=lambda: player.volume, set_volume=player.set_volume)
 
-        print(f"[radio] playing {station['name']} ({station['url']})")
+        print(f"[radio] playing {player.station['name']} ({player.station['url']})")
         player.play()
         antenna.start()
         try:
