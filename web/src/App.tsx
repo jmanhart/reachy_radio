@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Button } from "manhart-ui";
 import { api, type Station } from "./api";
 import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
+import { PowerButton } from "./PowerButton";
 import { ReachyFigure } from "./ReachyFigure";
 import { StationBrowser } from "./StationBrowser";
 import { useStatus } from "./useStatus";
@@ -32,6 +32,7 @@ export function App() {
           <ReachyFigure variant="head" className="app__mascot" />
           <span className="app__title-text">Reachy Radio</span>
         </h1>
+        <PowerButton connected={connected} />
       </header>
 
       {status && (
@@ -47,17 +48,7 @@ export function App() {
         </NowPlaying>
       )}
 
-      {connected && status && (
-        <>
-          <DanceCard status={status} onStatus={apply} />
-
-          <footer className="app__footer">
-            <Button variant="tertiary" size="small" onClick={() => api.disconnect()}>
-              Turn off radio app
-            </Button>
-          </footer>
-        </>
-      )}
+      {connected && status && <DanceCard status={status} onStatus={apply} />}
     </div>
   );
 }

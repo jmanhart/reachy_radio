@@ -64,3 +64,10 @@ export const VolumeHighIcon = (props: IconProps) => (
     />
   </Svg>
 );
+
+export const PowerIcon = (props: IconProps) => (
+  <Svg {...props} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+    <path d="M12 3.5v8" />
+    <path d="M7.05 6.4a7.5 7.5 0 1 0 9.9 0" />
+  </Svg>
+);
