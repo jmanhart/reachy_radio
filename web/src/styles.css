@@ -187,6 +187,11 @@ body {
   animation: reachy-rock calc(var(--beat) * 4) ease-in-out infinite;
 }
 
+/* The mascot's head sits low in its box (antennas above), so drop the text to the head's middle. */
+.app__title-text {
+  transform: translateY(0.29em);
+}
+
 /* Title mascot: Reachy's head dances on its own, always — bob + tilt with antennas out of phase. */
 .app__mascot {
   height: 1.5em;
