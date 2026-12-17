@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from reachy_radio import directory
 from reachy_radio.beat import BeatTracker
 from reachy_radio.dance import Dancer
+from reachy_radio.flourish import Flourishes
 from reachy_radio.stations import StationStore, clean
 
 # Software gain applied to every sample (1.0 = stream's own level). Starting value;
@@ -62,6 +63,7 @@ class StreamPlayer:
         self.reachy_mini = reachy_mini
         self.station = station
         self.tracker = tracker  # hears every block we play (pre-volume, so volume 0 still dances)
+        self.overlay = np.zeros(0, dtype=np.float32)  # flourish sounds, mixed over the radio
         self.volume = VOLUME
         self.proc: subprocess.Popen | None = None
         self.thread: threading.Thread | None = None
@@ -110,6 +112,10 @@ class StreamPlayer:
                 self.paused = True
                 self.state = "paused"
 
+    def set_overlay(self, audio: np.ndarray) -> None:
+        """Mix `audio` (16 kHz mono float32) over the radio from the next block; replaces any pending."""
+        self.overlay = audio
+
     def set_volume(self, value: float) -> None:
         self.volume = min(max(value, 0.0), MAX_VOLUME)
 
@@ -126,7 +132,13 @@ class StreamPlayer:
             if self.paused:
                 continue  # keep draining so ffmpeg stays live; just don't play it
             samples = np.frombuffer(raw[: len(raw) - len(raw) % 4], dtype=np.float32)
-            self.reachy_mini.media.push_audio_sample(np.clip(samples * self.volume, -1.0, 1.0))
+            out = samples * self.volume
+            overlay = self.overlay
+            if len(overlay):
+                n = min(len(overlay), len(out))
+                out[:n] += overlay[:n] * self.volume
+                self.overlay = overlay[n:]
+            self.reachy_mini.media.push_audio_sample(np.clip(out, -1.0, 1.0))
             self.tracker.feed(samples)
         print(f"[radio] decoder ended (exit code {proc.poll()})")
         with self.lock:
@@ -160,7 +172,12 @@ class ReachyRadio(ReachyMiniApp):
         reachy_mini.media.start_playing()
         tracker = BeatTracker()
         player = StreamPlayer(reachy_mini, store.current(), tracker)
-        dancer = Dancer(reachy_mini, tracker, is_playing=lambda: player.state == "playing")
+        dancer = Dancer(
+            reachy_mini,
+            tracker,
+            is_playing=lambda: player.state == "playing",
+            flourishes=Flourishes(set_overlay=player.set_overlay),
+        )
         dancer.configure(**store.dance)
         api = self.settings_app
 
