@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, MANHART_THEME_ICONS, ThemeToggle } from "manhart-ui";
+import { Button } from "manhart-ui";
 import { api, type Station } from "./api";
 import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
@@ -28,7 +28,6 @@ export function App() {
     <div className="app">
       <header className="app__header">
         <span className="app__title">Reachy Radio</span>
-        <ThemeToggle icons={MANHART_THEME_ICONS} />
       </header>
 
       {status && (
