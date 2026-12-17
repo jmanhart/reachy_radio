@@ -24,7 +24,8 @@ from reachy_mini import ReachyMini, ReachyMiniApp
 from fastapi import HTTPException
 
 from reachy_radio import directory
-from reachy_radio.antenna import AntennaVolume
+from reachy_radio.beat import BeatTracker
+from reachy_radio.dance import Dancer
 from reachy_radio.stations import StationStore, clean
 
 # Software gain applied to every sample (1.0 = stream's own level). Starting value;
@@ -57,9 +58,10 @@ class StreamPlayer:
     - stop: the decoder is killed (no network traffic); play starts a fresh one.
     """
 
-    def __init__(self, reachy_mini: ReachyMini, station: dict):
+    def __init__(self, reachy_mini: ReachyMini, station: dict, tracker: BeatTracker):
         self.reachy_mini = reachy_mini
         self.station = station
+        self.tracker = tracker  # hears every block we play (pre-volume, so volume 0 still dances)
         self.volume = VOLUME
         self.proc: subprocess.Popen | None = None
         self.thread: threading.Thread | None = None
@@ -79,6 +81,7 @@ class StreamPlayer:
             self.paused = False
             self.playing_since = None
             self.state = "connecting"
+            self.tracker.reset()  # new stream: the old tempo means nothing
             self.proc = subprocess.Popen(
                 [
                     "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
@@ -124,6 +127,7 @@ class StreamPlayer:
                 continue  # keep draining so ffmpeg stays live; just don't play it
             samples = np.frombuffer(raw[: len(raw) - len(raw) % 4], dtype=np.float32)
             self.reachy_mini.media.push_audio_sample(np.clip(samples * self.volume, -1.0, 1.0))
+            self.tracker.feed(samples)
         print(f"[radio] decoder ended (exit code {proc.poll()})")
         with self.lock:
             if self.proc is proc:  # a newer play() may already have replaced it
@@ -154,7 +158,10 @@ class ReachyRadio(ReachyMiniApp):
 
         store = StationStore()
         reachy_mini.media.start_playing()
-        player = StreamPlayer(reachy_mini, store.current())
+        tracker = BeatTracker()
+        player = StreamPlayer(reachy_mini, store.current(), tracker)
+        dancer = Dancer(reachy_mini, tracker, is_playing=lambda: player.state == "playing")
+        dancer.configure(**store.dance)
         api = self.settings_app
 
         @api.get("/api/status")
@@ -166,6 +173,7 @@ class ReachyRadio(ReachyMiniApp):
                 "on_air_seconds": None if player.playing_since is None else time.time() - player.playing_since,
                 "volume": player.volume,
                 "max_volume": MAX_VOLUME,
+                "dance": dancer.status(),
                 # Changes on every deploy; an open page reloads itself when it sees a new value.
                 "page_version": PAGE_VERSION,
             }
@@ -219,21 +227,31 @@ class ReachyRadio(ReachyMiniApp):
             player.set_volume(float(body["value"]))
             return status()
 
+        @api.post("/api/dance")
+        def dance(body: dict) -> dict:
+            try:
+                dancer.configure(level=body.get("level"), pattern=body.get("pattern"))
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            store.set_dance(dancer.level, dancer.pattern)
+            return status()
+
         @api.post("/api/disconnect")
         def disconnect() -> dict:
             # Respond first; the daemon then stops this process, which ends the page's server too.
             threading.Thread(target=self._stop_via_daemon, daemon=True).start()
             return {"ok": True}
 
-        antenna = AntennaVolume(reachy_mini, get_volume=lambda: player.volume, set_volume=player.set_volume)
+        # Left-antenna volume (antenna.AntennaVolume) is off while the antennas dance: it reads any
+        # antenna angle as a push. Kept for later; re-enable by starting it here instead of dancing.
 
         print(f"[radio] playing {player.station['name']} ({player.station['url']})")
         player.play()
-        antenna.start()
+        dancer.start()
         try:
             stop_event.wait()
         finally:
-            antenna.stop()
+            dancer.stop()
             player.stop()
             reachy_mini.media.stop_playing()  # tears down the pipeline, dropping queued audio
             print("[radio] stopped")
