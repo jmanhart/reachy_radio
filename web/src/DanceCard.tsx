@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { SegmentedControl, Switch } from "manhart-ui";
-import { api, type DanceLevel, type DancePattern, type Status } from "./api";
+import { Switch } from "manhart-ui";
+import { api, type DanceLevel, type Status } from "./api";
 import { ReachyFigure } from "./ReachyFigure";
 
 interface Props {
@@ -15,7 +15,7 @@ const LEVELS: { value: Exclude<DanceLevel, "off">; label: string }[] = [
 ];
 
 export function DanceCard({ status, onStatus }: Props) {
-  const { level, pattern, moving, bpm } = status.dance;
+  const { level, moving, bpm } = status.dance;
   const on = level !== "off";
   const setLevel = (next: DanceLevel) => api.dance({ level: next }).then(onStatus);
   // The active card's figure moves at the detected tempo while the robot is dancing.
@@ -61,16 +61,6 @@ export function DanceCard({ status, onStatus }: Props) {
             );
           })}
         </div>
-        <SegmentedControl<DancePattern>
-          aria-label="When to dance"
-          fullWidth
-          value={pattern}
-          onChange={(next) => api.dance({ pattern: next }).then(onStatus)}
-          options={[
-            { value: "constant", label: "Always" },
-            { value: "now_and_then", label: "Now and then" },
-          ]}
-        />
       </div>
     </section>
   );
