@@ -62,6 +62,7 @@ It starts at 60% volume, so you may want to turn it down first.
 
 ### Optional: antenna on/off
 
+A separate background service, not part of the app, so installing the app doesn't set it up.
 Run on the robot once (the last line needs `sudo`):
 
 ```bash
