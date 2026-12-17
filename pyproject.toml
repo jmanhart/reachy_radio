@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reachy_radio"
 version = "0.1.0"
-description = "Internet radio (KEXP) through Reachy Mini's speaker"
+description = "Internet radio through Reachy Mini's speaker, with dancing"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

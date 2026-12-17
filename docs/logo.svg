@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -2 56 55" width="112" height="110" role="img" aria-label="Reachy Radio">
+  <style>
+    .r { fill: none; stroke: #222; stroke-width: 2.2; stroke-linecap: round; }
+    .s { fill: #222; stroke: none; }
+    .head { transform-box: fill-box; transform-origin: 50% 70%; animation: groove 1.8s ease-in-out infinite; }
+    .ant { transform-box: fill-box; transform-origin: 50% 100%; }
+    .l { animation: swayL 0.9s ease-in-out infinite; }
+    .rt { animation: swayR 0.9s ease-in-out -0.45s infinite; }
+    @keyframes groove { 25% { transform: translateY(1.5px) rotate(-8deg); } 75% { transform: translateY(1.5px) rotate(8deg); } }
+    @keyframes swayL { 50% { transform: rotate(-12deg); } }
+    @keyframes swayR { 50% { transform: rotate(12deg); } }
+    @media (prefers-color-scheme: dark) { .r { stroke: #e6e6e6; } .s { fill: #e6e6e6; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <g class="r head">
+    <g class="ant l"><g transform="translate(25 24) rotate(-14)"><line x1="0" y1="0" x2="0" y2="-14"/><rect class="s" x="-1.75" y="-21" width="3.5" height="8" rx="1"/></g></g>
+    <g class="ant rt"><g transform="translate(39 24) rotate(14)"><line x1="0" y1="0" x2="0" y2="-14"/><rect class="s" x="-1.75" y="-21" width="3.5" height="8" rx="1"/></g></g>
+    <rect x="11" y="23" width="42" height="26" rx="12"/>
+    <rect class="s" x="23" y="35.25" width="18" height="2.5" rx="1.25"/>
+    <circle class="s" cx="23.5" cy="36.5" r="7"/>
+    <circle class="s" cx="41" cy="36.5" r="5.5"/>
+  </g>
+</svg>
