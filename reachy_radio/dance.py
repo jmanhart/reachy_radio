@@ -1,38 +1,74 @@
-"""Move with the music: small, smooth motions locked to the beat BeatTracker hears.
+"""Move with the music: Pollen's dance moves, shrunk, shuffled, and locked to the beat BeatTracker hears.
 
-Levels (degrees, peak). Everything is a sine, so speed changes smoothly: motor noise comes from
-speed and jerk, not distance. Antennas and roll sway once every 2 beats, yaw/body every 4,
-only the nod is on every beat.
-    gentle  antennas 10
-    groove  antennas 12, nod 4, tilt 3
-    lively  antennas 15, nod 6, tilt 4, turn 5, body 5
+Choreography
+- The head dances a sequence of *phrases*. Each phrase is one move from Pollen's
+  reachy_mini_dances_library (beat-driven functions), with its own random length (4-16 beats),
+  mirror (left/right), size (80-120%), and sometimes half speed. Consecutive phrases never
+  repeat a move and crossfade over one beat, so there are no jerks.
+- An organic layer drifts the head slowly (sums of slow sines with random rates), so even a
+  repeated move never lands the same way twice.
+- Antennas have their own style per phrase (sway, slow sway, bounce) plus a small independent
+  wobble per antenna, like ears.
+- Lively adds a slow body sway on some phrases and, during dead air (DJ talk, between songs),
+  an occasional flourish from Pollen's emotions library (see flourish.py).
 
-Both antennas always get the same angle, so they sway in parallel: one leans in while the other
-leans out. They never both point inward, which is the antenna on/off gesture
-(service/antenna_service.py).
+Levels: gentle = antennas only; groove = head at GROOVE_SCALE of Pollen's sizes; lively = more
+moves, bigger, body sway, flourishes. Every output is clamped (MAX_*) and rate-limited, so even
+Lively stays a mood: motor noise comes from speed and jerk, so we never allow fast or sharp moves.
 
-Patterns: "constant" dances whenever there's a clear beat; "now_and_then" dances BURST_S every
-REST_S (random). Dancing fades in/out over FADE_S and stops when the music isn't playing or the
-beat confidence is low (talk, ambient).
+Antenna safety: the on/off gesture (service/antenna_service.py) fires when both antennas point
+inward (right > +0.08, left < -0.08) for 3 s. Antennas are sent as right = s + d, left = s - d,
+so both-inward needs d > 0.08 + |s|. Keeping d <= INWARD_SPREAD_MAX (0.06) makes that impossible
+whatever the shared sway s does; outward spread (d < 0) is free.
 """
 
 import math
 import random
 import threading
 import time
+from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
 from reachy_mini import ReachyMini
 from reachy_mini.utils import create_head_pose
+from reachy_mini_dances_library.collection.dance import AVAILABLE_MOVES
 
 from reachy_radio.beat import BeatTracker
+from reachy_radio.flourish import Flourishes
 
-LEVELS: dict[str, dict[str, float]] = {
-    "off": {},
-    "gentle": {"antennas": 10},
-    "groove": {"antennas": 12, "nod": 4, "tilt": 3},
-    "lively": {"antennas": 15, "nod": 6, "tilt": 4, "turn": 5, "body": 5},
+# Calm, flowing moves only. Left out as too sharp or too big for a mood: stumble_and_recover,
+# headbanger_combo, chicken_peck, grid_snap, jackson_square, sharp_side_tilt, neck_recoil,
+# yeah_nod and side_glance_flick (transients, square/triangle waves; measured peak speeds
+# 135-2000 deg/beat at Pollen's sizes vs 24-126 for the ones kept).
+GROOVE_MOVES = {  # name: weight
+    "side_to_side_sway": 3,
+    "groovy_sway_and_roll": 3,
+    "head_tilt_roll": 2,
+    "pendulum_swing": 2,
+    "uh_huh_tilt": 2,
+    "polyrhythm_combo": 2,
+    "simple_nod": 1,
+}
+LIVELY_MOVES = {**GROOVE_MOVES, "interwoven_spirals": 2, "chin_lead": 1, "dizzy_spin": 1, "side_peekaboo": 1}
+
+
+@dataclass(frozen=True)
+class Level:
+    moves: dict[str, int]
+    scale: float  # of Pollen's default amplitudes
+    antennas_deg: float
+    drift_deg: float  # organic head drift
+    body_deg: float
+    max_rot_deg: float
+    flourishes: bool
+
+
+LEVELS: dict[str, Level | None] = {
+    "off": None,
+    "gentle": Level({}, 0.0, 10, 0.0, 0, 0, False),
+    "groove": Level(GROOVE_MOVES, 0.35, 12, 1.5, 0, 6, False),
+    "lively": Level(LIVELY_MOVES, 0.5, 15, 2.5, 5, 9, True),
 }
 PATTERNS = ("constant", "now_and_then")
 
@@ -41,21 +77,63 @@ FADE_S = 1.5
 PHASE_GAIN = 0.05  # per tick: how hard to pull our beat clock toward the tracker's (~0.4 s)
 BURST_S = 10.0
 REST_S = (45.0, 75.0)
+PHRASE_BEATS = (4, 8, 8, 8, 16)
+CROSSFADE_BEATS = 1.0
+MAX_POS_M = 0.015
+MAX_ROT_SPEED = math.radians(90)  # rad/s, per axis
+MAX_POS_SPEED = 0.08  # m/s, per axis
+MAX_ANTENNA_SPEED = math.radians(150)
+INWARD_SPREAD_MAX = 0.06
+OUTWARD_SPREAD_MAX = 0.3
+ANTENNA_STYLES = ("sway", "slow_sway", "bounce")
+
+
+@dataclass(frozen=True)
+class Phrase:
+    move: str | None
+    start: float  # beat
+    beats: int
+    mirror: float  # +1 or -1
+    size: float
+    speed: float
+    antenna_style: str
+    body: bool
+
+    @property
+    def end(self) -> float:
+        return self.start + self.beats
+
+
+class SlowNoise:
+    """Smooth, never-repeating-looking wander in [-1, 1]: two sines at random slow rates."""
+
+    def __init__(self, low_hz: float, high_hz: float):
+        self.parts = [(random.uniform(low_hz, high_hz), random.uniform(0, 2 * math.pi)) for _ in range(2)]
+
+    def __call__(self, t: float) -> float:
+        return sum(math.sin(2 * math.pi * f * t + p) for f, p in self.parts) / 2
 
 
 class Dancer:
-    def __init__(self, reachy_mini: ReachyMini, tracker: BeatTracker, is_playing: Callable[[], bool]):
+    def __init__(self, reachy_mini: ReachyMini, tracker: BeatTracker, is_playing: Callable[[], bool], flourishes: Flourishes):
         self.reachy_mini = reachy_mini
         self.tracker = tracker
         self.is_playing = is_playing
+        self.flourishes = flourishes
         self.level = "gentle"
         self.pattern = "constant"
         self.amount = 0.0  # 0..1 fade
         self.phase = 0.0  # beats, continuous
         self.burst_until = 0.0
         self.next_burst = time.monotonic() + random.uniform(*REST_S)
-        self.neutral_head: np.ndarray | None = None  # captured when a dance starts
+        self.phrase = self._new_phrase(0.0, None)
+        self.previous: Phrase | None = None
+        self.drift = [SlowNoise(0.04, 0.12) for _ in range(3)]  # roll, pitch, yaw
+        self.ear = [SlowNoise(0.15, 0.4) for _ in range(2)]  # per-antenna wobble
+        self.neutral_head: np.ndarray | None = None  # captured when motion starts
         self.neutral_body = 0.0
+        self.last_head = np.zeros(6)  # x, y, z, roll, pitch, yaw offsets actually sent
+        self.last_antennas = np.zeros(2)
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -63,7 +141,11 @@ class Dancer:
         if level is not None:
             if level not in LEVELS:
                 raise ValueError(f"unknown level {level!r}")
-            self.level = level
+            if level != self.level:
+                self.level = level
+                # Switch to the new level's moves now (crossfaded), not at the end of the phrase.
+                self.previous = self.phrase
+                self.phrase = self._new_phrase(self.phase, self.phrase.move)
         if pattern is not None:
             if pattern not in PATTERNS:
                 raise ValueError(f"unknown pattern {pattern!r}")
@@ -83,6 +165,37 @@ class Dancer:
         if self.thread:
             self.thread.join(timeout=1)
 
+    def status(self) -> dict:
+        bpm, _, confidence = self.tracker.snapshot()
+        return {
+            "level": self.level,
+            "pattern": self.pattern,
+            "bpm": bpm,
+            "confidence": confidence,
+            "moving": self.amount > 0 or self.flourishes.active is not None,
+            "move": self.phrase.move if self.amount > 0 else None,
+            "flourish": self.flourishes.active,
+        }
+
+    # ---- scheduling ----
+
+    def _new_phrase(self, start: float, previous: str | None) -> Phrase:
+        level = LEVELS[self.level]
+        move = None
+        if level and level.moves:
+            choices = {name: w for name, w in level.moves.items() if name != previous} or level.moves
+            move = random.choices(list(choices), weights=list(choices.values()))[0]
+        return Phrase(
+            move=move,
+            start=start,
+            beats=random.choice(PHRASE_BEATS),
+            mirror=random.choice((1.0, -1.0)),
+            size=random.uniform(0.8, 1.2),
+            speed=0.5 if random.random() < 0.25 else 1.0,
+            antenna_style=random.choice(ANTENNA_STYLES),
+            body=random.random() < 0.5,
+        )
+
     def _gate(self, now: float) -> bool:
         if self.pattern == "constant":
             return True
@@ -91,15 +204,7 @@ class Dancer:
             self.next_burst = self.burst_until + random.uniform(*REST_S)
         return now < self.burst_until
 
-    def status(self) -> dict:
-        bpm, _, confidence = self.tracker.snapshot()
-        return {
-            "level": self.level,
-            "pattern": self.pattern,
-            "bpm": bpm,
-            "confidence": confidence,
-            "moving": self.amount > 0,
-        }
+    # ---- loop ----
 
     def _run(self) -> None:
         last = time.monotonic()
@@ -108,44 +213,112 @@ class Dancer:
             dt, last = now - last, now
             bpm, beat_time, confidence = self.tracker.snapshot()
             gate = self._gate(now)  # always called, so bursts keep their schedule while resting
+            playing = self.is_playing()
 
             if bpm is not None and beat_time is not None:
                 self.phase += dt * bpm / 60
                 error = ((now - beat_time) * bpm / 60 - self.phase + 0.5) % 1 - 0.5
                 self.phase += PHASE_GAIN * error
+            if self.phase >= self.phrase.end:
+                self.previous = self.phrase
+                self.phrase = self._new_phrase(self.phrase.end, self.phrase.move)
 
-            want = 0.0
-            if self.level != "off" and gate and bpm is not None and self.is_playing():
-                want = confidence
+            level = LEVELS[self.level]
+            want = confidence if level and gate and bpm is not None and playing else 0.0
             step = dt / FADE_S
-            was_still = self.amount == 0
+            was_still = self.amount == 0 and self.flourishes.active is None
             self.amount = min(max(self.amount + max(-step, min(step, want - self.amount)), 0.0), 1.0)
 
-            if self.amount == 0:
+            flourish = None
+            if level and level.flourishes and playing:
+                flourish = self.flourishes.tick(now, dead_air=bpm is not None and confidence < 0.2)
+            elif self.flourishes.active is not None:
+                self.flourishes.cancel()
+
+            if self.amount == 0 and flourish is None:
                 if not was_still:
-                    self._send({}, 0)  # land exactly on neutral, then leave the motors alone
+                    self._land()  # back exactly on the starting pose, then leave the motors alone
                 continue
             if was_still:
                 self.neutral_head = self.reachy_mini.get_current_head_pose()
                 self.neutral_body = self.reachy_mini.get_current_joint_positions()[0][0]
-            self._send(LEVELS[self.level], self.amount)
+                self.last_head = np.zeros(6)
+                self.last_antennas = np.zeros(2)
 
-    def _send(self, level: dict[str, float], amount: float) -> None:
-        p = self.phase
+            head, antennas, body = self._dance(level, now) if level else (np.zeros(6), np.zeros(2), 0.0)
+            head, antennas, body = head * self.amount, antennas * self.amount, body * self.amount
+            if flourish is not None:
+                w, clip_head, clip_antennas, clip_body = flourish
+                head = head * (1 - w) + clip_head * w
+                antennas = antennas * (1 - w) + clip_antennas * w
+                body = body * (1 - w) + clip_body * w
+            self._send(head, antennas, body, dt)
 
-        def deg(name: str) -> float:
-            return amount * level.get(name, 0.0)
+    def _dance(self, level: Level, now: float) -> tuple[np.ndarray, np.ndarray, float]:
+        b = self.phase
+        head = self._phrase_head(self.phrase, b, level)
+        if self.previous is not None and b - self.phrase.start < CROSSFADE_BEATS:
+            w = (b - self.phrase.start) / CROSSFADE_BEATS
+            w = w * w * (3 - 2 * w)  # smoothstep
+            head = self._phrase_head(self.previous, b, level) * (1 - w) + head * w
 
-        sway = math.radians(deg("antennas")) * math.sin(math.pi * p)
-        offset = create_head_pose(
-            roll=deg("tilt") * math.sin(math.pi * p),
-            pitch=deg("nod") * 0.5 * (1 + math.cos(2 * math.pi * p)),  # down on each beat
-            yaw=deg("turn") * math.sin(math.pi * p / 2),
-            degrees=True,
-        )
+        drift = math.radians(level.drift_deg)
+        head[3:] += [drift * 0.6 * self.drift[0](now), drift * 0.4 * self.drift[1](now), drift * self.drift[2](now)]
+
+        a = math.radians(level.antennas_deg)
+        style = self.phrase.antenna_style
+        if style == "sway":
+            shared = a * math.sin(math.pi * b)
+        elif style == "slow_sway":
+            shared = a * math.sin(math.pi * b / 2)
+        else:  # bounce: a small lift on every beat, leaning to alternate sides each bar
+            shared = a * 0.6 * (0.5 - 0.5 * math.cos(2 * math.pi * b)) * (1 if int(b // 4) % 2 else -1)
+        spread = math.radians(3) * (self.ear[0](now) - self.ear[1](now)) / 2
+        antennas = np.array([shared + spread, shared - spread])
+
+        body = 0.0
+        if level.body_deg and self.phrase.body:
+            body = math.radians(level.body_deg) * math.sin(math.pi * b / 4) * self.phrase.mirror
+        return head, antennas, body
+
+    def _phrase_head(self, phrase: Phrase, b: float, level: Level) -> np.ndarray:
+        if phrase.move is None:
+            return np.zeros(6)
+        fn, params, _ = AVAILABLE_MOVES[phrase.move]
+        offsets = fn((b - phrase.start) * phrase.speed, **params)
+        k = level.scale * phrase.size
+        x, y, z = np.asarray(offsets.position_offset) * k
+        roll, pitch, yaw = np.asarray(offsets.orientation_offset) * k
+        m = phrase.mirror  # mirror = flip left/right: y, roll, yaw
+        return np.array([x, y * m, z, roll * m, pitch, yaw * m])
+
+    def _send(self, head: np.ndarray, antennas: np.ndarray, body: float, dt: float) -> None:
+        level = LEVELS[self.level]
+        max_rot = math.radians(level.max_rot_deg if level and level.max_rot_deg else 9)
+        head = head.copy()
+        head[:3] = np.clip(head[:3], -MAX_POS_M, MAX_POS_M)
+        head[3:] = np.clip(head[3:], -max_rot, max_rot)
+        limits = np.array([MAX_POS_SPEED] * 3 + [MAX_ROT_SPEED] * 3) * dt
+        head = self.last_head + np.clip(head - self.last_head, -limits, limits)
+        self.last_head = head
+
+        antennas = self.last_antennas + np.clip(antennas - self.last_antennas, -MAX_ANTENNA_SPEED * dt, MAX_ANTENNA_SPEED * dt)
+        # Spread clamp last, so nothing after it can push both antennas inward (see module docstring).
+        shared, spread = (antennas[0] + antennas[1]) / 2, (antennas[0] - antennas[1]) / 2
+        spread = min(max(spread, -OUTWARD_SPREAD_MAX), INWARD_SPREAD_MAX)
+        antennas = np.array([shared + spread, shared - spread])
+        self.last_antennas = antennas
+
+        x, y, z, roll, pitch, yaw = head
         assert self.neutral_head is not None
         self.reachy_mini.set_target(
-            head=self.neutral_head @ offset,
-            antennas=[sway, sway],
-            body_yaw=self.neutral_body + math.radians(deg("body")) * math.sin(math.pi * p / 2),
+            head=self.neutral_head @ create_head_pose(x, y, z, roll, pitch, yaw, degrees=False),
+            antennas=list(antennas),
+            body_yaw=self.neutral_body + body,
         )
+
+    def _land(self) -> None:
+        assert self.neutral_head is not None
+        self.reachy_mini.set_target(head=self.neutral_head, antennas=[0, 0], body_yaw=self.neutral_body)
+        self.last_head = np.zeros(6)
+        self.last_antennas = np.zeros(2)
