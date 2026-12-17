@@ -1,5 +1,4 @@
 __pycache__/
 *.egg-info/
-build/node_modules/
-# Built from web/ by `pnpm -C web build`; deploy.sh builds it.
-reachy_radio/static/
+build/
+node_modules/

@@ -82,5 +82,5 @@ git pull && scripts/deploy.sh   # rebuilds, copies, and restarts the app if it's
 - `reachy_radio/`: the Python app (player, station directory, beat tracking, dancing, HTTP API).
 - `web/`: the control page (React + TypeScript + Vite, styled with
   [manhart-ui](https://github.com/jmanhart/manhart-ui)). `pnpm -C web build` writes
-  `reachy_radio/static/`, which the app serves on port 8043.
+  `reachy_radio/static/` (committed, so store installs get the page), which the app serves on port 8043.
 - `service/`: the antenna on/off watcher.
