@@ -89,7 +89,9 @@ ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import 
 Vite build uses `base: "/static/"`. No other routes exist: the page switches tabs in state, never in the URL.
 
 `web/` is Vite + React + TS on [manhart-ui](https://github.com/jmanhart/manhart-ui) (tokens + components,
-all four themes: dark/orange/metal/light). `pnpm -C web build` writes `reachy_radio/static/` (gitignored).
+light theme only). `pnpm -C web build` writes `reachy_radio/static/`, which **is committed**: a store install
+(pip from the Hugging Face Space) never builds `web/`, so the built page must be in the repo. `deploy.sh`
+rebuilds it; commit `reachy_radio/static/` together with any `web/` change.
 `pnpm -C web dev` serves the page on the Mac and proxies `/api` to the robot (`ROBOT_URL` overrides).
 manhart-ui has no slider and no play/pause/stop/star icons yet; those are local (`web/src/icons.tsx`,
 native range input in `styles.css`).
