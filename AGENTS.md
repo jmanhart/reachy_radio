@@ -124,9 +124,13 @@ Open it at
   DJ talk (KEXP airbreak) and noise read low confidence, so the robot holds still.
 - `OUTPUT_LATENCY_S` (0.15 s) is the guessed delay from push to speaker. If moves land early or late
   against what you hear, this is the knob.
-- `dance.py` (`Dancer`): 50 Hz `set_target(head, antennas, body_yaw)` as offsets around the pose it
-  captured when it started moving; lands back on it when it stops. Fades over 1.5 s; dances only while
+- `dance.py` (`Dancer`): 50 Hz `set_target(head, antennas, body_yaw)` as offsets from a **fixed** center
+  (`HOME_HEAD` = SDK `INIT_HEAD_POSE`, body 0, antennas 0). Fades over 1.5 s; dances only while
   `playing` and in proportion to beat confidence.
+  - **Zeroing**: a 1 s min-jerk `goto_target` to center on app start, on every level or pattern change,
+    whenever dancing comes to rest (song break, Off, pause, flourish end) and on app stop.
+  - Never read center from the sensors: an earlier version captured `get_current_head_pose()` as center
+    each time motion started, and gravity sag plus mid-dance restarts walked it to 20° roll / 12° down.
   - Head: a shuffled sequence of *phrases*, each one move from Pollen's `reachy_mini_dances_library`
     (pinned in `pyproject.toml`, already in the robot's apps venv) with random length (4-16 beats),
     mirror, size (80-120%) and sometimes half speed; no move twice in a row; 1-beat crossfades.
