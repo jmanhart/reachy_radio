@@ -31,7 +31,7 @@ from typing import Callable
 
 import numpy as np
 from reachy_mini import MoveBusyError, ReachyMini
-from reachy_mini.reachy_mini import INIT_HEAD_POSE
+from reachy_mini.reachy_mini import INIT_ANTENNAS_JOINT_POSITIONS, INIT_HEAD_POSE
 from reachy_mini.utils import create_head_pose
 from reachy_mini_dances_library.collection.dance import AVAILABLE_MOVES
 
@@ -92,6 +92,13 @@ ANTENNA_STYLES = ("sway", "slow_sway", "bounce")
 # mid-dance app restarts walk it to 20° tilt / 12° down (measured 2026-12-17).
 HOME_HEAD = INIT_HEAD_POSE
 ZERO_S = 1.0
+# Stopping the app: the dance shrinks to stillness on the beat (no mid-move freeze), then head and
+# antennas ease into the pose the daemon parks the robot in after any app stops (antennas ~10° out).
+# Ending exactly there leaves the daemon's own 0.3 s reset nothing to move (it used to flick the
+# antennas from 0° to ±10° at 60°/s right after our glide; measured in sim 2026-12-17).
+WIND_DOWN_S = 1.0
+SETTLE_S = 1.5
+REST_ANTENNAS = INIT_ANTENNAS_JOINT_POSITIONS
 
 
 @dataclass(frozen=True)
@@ -137,6 +144,7 @@ class Dancer:
         self.drift = [SlowNoise(0.04, 0.12) for _ in range(3)]  # roll, pitch, yaw
         self.ear = [SlowNoise(0.15, 0.4) for _ in range(2)]  # per-antenna wobble
         self.zero_requested = True  # first thing the loop does: glide to center
+        self.winding_down = False  # set by stop(): fade the dance out, then end the loop
         self.last_head = np.zeros(6)  # x, y, z, roll, pitch, yaw offsets from HOME_HEAD actually sent
         self.last_antennas = np.zeros(2)
         self.stop_event = threading.Event()
@@ -163,24 +171,32 @@ class Dancer:
         self.thread.start()
 
     def stop(self) -> None:
+        """Ease out instead of freezing mid-move, then settle into the daemon's rest pose."""
+        self.winding_down = True
+        if self.thread:
+            self.thread.join(timeout=ZERO_S + WIND_DOWN_S + 0.5)  # an in-flight _zero() can finish first
         self.stop_event.set()
         if self.thread:
-            self.thread.join(timeout=ZERO_S + 1)
-        self._zero()  # leave the robot centered for whatever runs next
+            self.thread.join(timeout=1)
+        self._glide(REST_ANTENNAS, SETTLE_S)
 
     def _zero(self) -> None:
-        """Glide head, body and antennas to center (min-jerk: smooth and quiet), then restart the dance from there."""
-        self.flourishes.cancel()
-        try:
-            self.reachy_mini.goto_target(head=HOME_HEAD, antennas=[0, 0], body_yaw=0.0, duration=ZERO_S)
-        except MoveBusyError:
-            # Another move (dashboard, daemon) owns the motors right now; snap there instead.
-            self.reachy_mini.set_target(head=HOME_HEAD, antennas=[0, 0], body_yaw=0.0)
+        """Glide head, body and antennas to center, then restart the dance from there."""
+        self._glide([0, 0], ZERO_S)
         self.amount = 0.0
         self.last_head = np.zeros(6)
         self.last_antennas = np.zeros(2)
         self.previous = None
         self.phrase = self._new_phrase(self.phase, self.phrase.move)
+
+    def _glide(self, antennas: list[float], duration: float) -> None:
+        """Head level and forward, body forward, antennas to `antennas` (min-jerk: smooth and quiet)."""
+        self.flourishes.cancel()
+        try:
+            self.reachy_mini.goto_target(head=HOME_HEAD, antennas=antennas, body_yaw=0.0, duration=duration)
+        except MoveBusyError:
+            # Another move (dashboard, daemon) owns the motors right now; snap there instead.
+            self.reachy_mini.set_target(head=HOME_HEAD, antennas=antennas, body_yaw=0.0)
 
     def status(self) -> dict:
         bpm, _, confidence = self.tracker.snapshot()
@@ -226,7 +242,7 @@ class Dancer:
     def _run(self) -> None:
         last = time.monotonic()
         while not self.stop_event.wait(1 / RATE_HZ):
-            if self.zero_requested:
+            if self.zero_requested and not self.winding_down:
                 self.zero_requested = False
                 self._zero()
                 last = time.monotonic()
@@ -246,18 +262,20 @@ class Dancer:
                 self.phrase = self._new_phrase(self.phrase.end, self.phrase.move)
 
             level = LEVELS[self.level]
-            want = confidence if level and gate and bpm is not None and playing else 0.0
-            step = dt / FADE_S
+            want = confidence if level and gate and bpm is not None and playing and not self.winding_down else 0.0
+            step = dt / (WIND_DOWN_S if self.winding_down else FADE_S)
             was_still = self.amount == 0 and self.flourishes.active is None
             self.amount = min(max(self.amount + max(-step, min(step, want - self.amount)), 0.0), 1.0)
 
             flourish = None
-            if level and level.flourishes and playing:
+            if level and level.flourishes and playing and not self.winding_down:
                 flourish = self.flourishes.tick(now, dead_air=bpm is not None and confidence < 0.2)
             elif self.flourishes.active is not None:
                 self.flourishes.cancel()
 
             if self.amount == 0 and flourish is None:
+                if self.winding_down:
+                    return  # still now; stop() settles into the rest pose
                 if not was_still:
                     self._zero()  # came to rest: back to center, then leave the motors alone
                     last = time.monotonic()

@@ -293,9 +293,9 @@ class ReachyRadio(ReachyMiniApp):
         try:
             stop_event.wait()
         finally:
-            dancer.stop()
             player.stop()
             reachy_mini.media.stop_playing()  # tears down the pipeline, dropping queued audio
+            dancer.stop()  # music is already off; the robot eases out and settles (~2.5 s)
             print("[radio] stopped")
 
     def _stop_via_daemon(self) -> None:
