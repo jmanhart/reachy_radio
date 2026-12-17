@@ -21,6 +21,9 @@ from pathlib import Path
 import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
 
+from fastapi import HTTPException
+
+from reachy_radio import directory
 from reachy_radio.antenna import AntennaVolume
 from reachy_radio.stations import StationStore, clean
 
@@ -178,6 +181,28 @@ class ReachyRadio(ReachyMiniApp):
             player.tune(station)
             store.set_last(station)
             return status()
+
+        @api.get("/api/stations")
+        def stations() -> dict:
+            return {"favorites": store.favorites}
+
+        @api.post("/api/stations")
+        def star(body: dict) -> dict:
+            return {"favorites": store.add(clean(body))}
+
+        @api.delete("/api/stations/{station_id}")
+        def unstar(station_id: str) -> dict:
+            return {"favorites": store.remove(station_id)}
+
+        @api.get("/api/search")
+        def search(q: str) -> dict:
+            text = q.strip()
+            if len(text) < 2:
+                return {"results": []}
+            try:
+                return {"results": directory.search(text)}
+            except OSError as e:
+                raise HTTPException(status_code=502, detail=f"station directory unreachable: {e}")
 
         @api.post("/api/pause")
         def pause() -> dict:
