@@ -20,6 +20,31 @@ strong {
   font-weight: 600;
 }
 
+/* ---- Top links ---- */
+.top {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.top .brand {
+  margin: 0 auto 0 0;
+  white-space: nowrap;
+}
+
+.top .mui-button {
+  white-space: nowrap;
+}
+
+.top__icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
 /* ---- Hero ---- */
 .hero {
   max-width: 1080px;
@@ -32,7 +57,6 @@ strong {
 }
 
 .brand {
-  margin: 0 0 28px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -381,6 +405,10 @@ footer span {
 
 /* ---- Narrow screens ---- */
 @media (max-width: 760px) {
+  .top .mui-button--tertiary {
+    display: none; /* still in the footer */
+  }
+
   .hero {
     grid-template-columns: 1fr;
     padding-top: 36px;
