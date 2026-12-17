@@ -36,6 +36,9 @@ body {
 /* Page title: one step above the Dance section heading (1.25rem). */
 .app__title {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   font-family: var(--font-heading);
   font-size: 1.625rem;
   font-weight: 700;
@@ -182,6 +185,43 @@ body {
 
 .dance-level--lively.dance-level--moving .reachy__body {
   animation: reachy-rock calc(var(--beat) * 4) ease-in-out infinite;
+}
+
+/* Title mascot: Reachy's head dances on its own, always — bob + tilt with antennas out of phase. */
+.app__mascot {
+  height: 1.5em;
+  width: auto;
+  flex-shrink: 0;
+  --beat: 0.45s;
+}
+
+.app__mascot .reachy__head {
+  transform-origin: 50% 70%;
+  animation: reachy-groove calc(var(--beat) * 4) ease-in-out infinite;
+}
+
+.app__mascot .reachy__antenna--left {
+  animation: reachy-sway-left calc(var(--beat) * 2) ease-in-out infinite;
+}
+
+.app__mascot .reachy__antenna--right {
+  animation: reachy-sway-right calc(var(--beat) * 2) ease-in-out calc(var(--beat) * -1) infinite;
+}
+
+@keyframes reachy-groove {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  25% {
+    transform: translateY(1.5px) rotate(-8deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0);
+  }
+  75% {
+    transform: translateY(1.5px) rotate(8deg);
+  }
 }
 
 @keyframes reachy-sway-left {

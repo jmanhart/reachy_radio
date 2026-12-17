@@ -47,7 +47,7 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
         <StationLogo station={station} size={64} />
         <div className="now-playing__text">
           <div className="now-playing__title">
-            <h1 className="now-playing__name">{station.name}</h1>
+            <h2 className="now-playing__name">{station.name}</h2>
             <button
               type="button"
               className="star-button"
