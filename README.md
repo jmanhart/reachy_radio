@@ -37,15 +37,12 @@ its speaker. You need SSH access to the robot (`pollen@reachy-mini.local`) and, 
 Node 20.19+ to build the page.
 
 ```bash
-# 1. ffmpeg on the robot (decodes the streams; asks for the robot's password)
-ssh -t pollen@reachy-mini.local 'sudo apt update && sudo apt install -y ffmpeg'
-
-# 2. Get the code, build the page and copy it to the robot
+# 1. Get the code, build the page and copy it to the robot
 git clone https://github.com/jmanhart/reachy_radio.git
 cd reachy_radio
 scripts/deploy.sh
 
-# 3. Install it into the robot's apps environment (first time only)
+# 2. Install it into the robot's apps environment (first time only)
 ssh pollen@reachy-mini.local '/venvs/apps_venv/bin/pip install -e ~/reachy_radio'
 ```
 

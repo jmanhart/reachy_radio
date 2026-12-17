@@ -32,7 +32,7 @@ PREFERRED_BPM = 115.0
 # Peak prominence (in standard deviations) mapped to confidence 0 -> 1.
 CONFIDENCE_FROM, CONFIDENCE_TO = 3.0, 4.5
 # Push -> speaker: GStreamer sink buffer (50 ms, reachy_mini/media/audio_gstreamer.py) plus the
-# appsrc queue that ffmpeg's -re pacing keeps short. A starting guess; tuned by eye on the robot.
+# appsrc queue that the player's real-time pacing keeps short (main.LEAD_S). Tuned by eye on the robot.
 OUTPUT_LATENCY_S = 0.15
 
 _WINDOW = np.hanning(FRAME).astype(np.float32)

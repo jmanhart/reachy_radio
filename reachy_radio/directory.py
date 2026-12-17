@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 USER_AGENT = "reachy_radio/0.1 (+https://github.com/jmanhart/reachy_radio)"
 SERVER_LIST_URL = "https://all.api.radio-browser.info/json/servers"
 FALLBACK_SERVERS = ["de1.api.radio-browser.info", "fi1.api.radio-browser.info"]
-MAX_BITRATE = 192  # kbps; 0 = unknown, allowed (ffmpeg copes; most small stations don't report it)
+MAX_BITRATE = 192  # kbps; 0 = unknown, allowed (the decoder copes; most small stations don't report it)
 LIMIT = 40
 TIMEOUT_S = 4
 
