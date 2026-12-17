@@ -46,10 +46,41 @@ body {
   color: var(--text-primary);
 }
 
-.app__footer {
-  margin-top: auto;
-  display: flex;
-  justify-content: center;
+/* App power: "Power up" when off; "Connected" when on, turning into "Stop" on hover/focus. */
+.power {
+  flex-shrink: 0;
+  width: 8.5rem; /* fixed so Connected ↔ Stop doesn't shift the layout */
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+}
+
+.power__dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--green300);
+}
+
+.power__stop {
+  display: none;
+}
+
+.power--on:hover:not(:disabled) .power__dot,
+.power--on:focus-visible .power__dot {
+  background: var(--red300);
+}
+
+.power--on:hover:not(:disabled) .power__connected,
+.power--on:focus-visible .power__connected {
+  display: none;
+}
+
+.power--on:hover:not(:disabled) .power__stop,
+.power--on:focus-visible .power__stop {
+  display: inline;
 }
 
 /* ---- Dance ---- */

@@ -106,7 +106,7 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
           </label>
         </div>
       ) : (
-        <p className="now-playing__hint">Start it from the Reachy Mini app, or hold both antennas in for 3 seconds.</p>
+        <p className="now-playing__hint">The radio app is off. Press Power up to start it.</p>
       )}
       {connected && children && <div className="now-playing__browser">{children}</div>}
     </Card>
