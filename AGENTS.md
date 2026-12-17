@@ -29,6 +29,15 @@ The last step lets agents use non-interactive SSH. If `ssh -o BatchMode=yes` fai
 `Permission denied (publickey,password)`, check `ssh-add -l`: the agent has probably lost the key.
 Re-run the `ssh-add` line.
 
+## App store (Hugging Face Space `manhart/reachy_radio`)
+
+Published 2026-12-17; the robot's catalog lists it. Publish with `scripts/publish.sh` (bump `version` in
+`pyproject.toml` first): it uploads git-tracked files through the Hub API. Don't use
+`reachy-mini-app-assistant publish`: on a clean tree its `git commit` fails after creating the Space, it
+sets `main`'s upstream to the Space, and HF's git may reject the binary font files without Xet (untested).
+Testing a store install on this robot replaces the editable dev install; restore it afterwards with
+`/venvs/apps_venv/bin/pip install -e ~/reachy_radio`, or `deploy.sh` changes won't take effect.
+
 ## Audio decoding: PyAV, no system ffmpeg
 
 Streams and flourish sounds decode with PyAV (`reachy_radio/decode.py`; FFmpeg's libraries ship inside
