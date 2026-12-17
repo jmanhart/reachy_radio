@@ -50,6 +50,9 @@ body {
 .power {
   flex-shrink: 0;
   width: 8.5rem; /* fixed so Connected ↔ Stop doesn't shift the layout */
+  /* Same drop as .app__title-text (0.29em of the 1.625rem title): centred on the mascot's head. */
+  position: relative;
+  top: calc(1.625rem * 0.29);
   min-height: 36px;
   border-radius: var(--radius-pill);
 }
