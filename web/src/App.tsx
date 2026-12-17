@@ -3,6 +3,7 @@ import { Button } from "manhart-ui";
 import { api, type Station } from "./api";
 import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
+import { ReachyFigure } from "./ReachyFigure";
 import { StationBrowser } from "./StationBrowser";
 import { useStatus } from "./useStatus";
 
@@ -27,7 +28,10 @@ export function App() {
   return (
     <div className="app">
       <header className="app__header">
-        <span className="app__title">Reachy Radio</span>
+        <h1 className="app__title">
+          <ReachyFigure variant="head" className="app__mascot" />
+          Reachy Radio
+        </h1>
       </header>
 
       {status && (
