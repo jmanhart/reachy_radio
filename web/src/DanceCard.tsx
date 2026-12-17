@@ -10,8 +10,9 @@ function describe({ dance, state }: Status): string {
   if (dance.level === "off") return "Holding still";
   if (state !== "playing") return "Waiting for music";
   if (dance.bpm == null) return "Listening for the beat…";
+  if (dance.flourish) return `✦ ${dance.flourish.replace(/\d+$/, "")}!`;
   const bpm = `♩ ${Math.round(dance.bpm)} BPM`;
-  if (dance.moving) return `${bpm} · dancing`;
+  if (dance.moving) return `${bpm} · ${dance.move ? dance.move.replaceAll("_", " ") : "dancing"}`;
   if (dance.confidence < 0.2) return `${bpm} · no clear beat, holding still`;
   return dance.pattern === "now_and_then" ? `${bpm} · resting until the next dance` : bpm;
 }

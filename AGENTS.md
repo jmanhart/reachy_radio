@@ -124,14 +124,25 @@ Open it at
   DJ talk (KEXP airbreak) and noise read low confidence, so the robot holds still.
 - `OUTPUT_LATENCY_S` (0.15 s) is the guessed delay from push to speaker. If moves land early or late
   against what you hear, this is the knob.
-- `dance.py` (`Dancer`): 50 Hz `set_target(head, antennas, body_yaw)`, all sines, offsets around the pose
-  it captured when it started moving; lands back on it when it stops. Levels (peak degrees):
-  gentle = antennas 10; groove = antennas 12, nod 4, tilt 3; lively = adds turn 5 and body 5.
-  Fades over 1.5 s; dances only while `playing` and in proportion to beat confidence.
-- Both antennas always get the same angle (parallel sway), so they never both point inward: the on/off
-  gesture can't fire from dancing. Verified: ±10° sway on the robot, no gesture log entries.
+- `dance.py` (`Dancer`): 50 Hz `set_target(head, antennas, body_yaw)` as offsets around the pose it
+  captured when it started moving; lands back on it when it stops. Fades over 1.5 s; dances only while
+  `playing` and in proportion to beat confidence.
+  - Head: a shuffled sequence of *phrases*, each one move from Pollen's `reachy_mini_dances_library`
+    (pinned in `pyproject.toml`, already in the robot's apps venv) with random length (4-16 beats),
+    mirror, size (80-120%) and sometimes half speed; no move twice in a row; 1-beat crossfades.
+    Only calm moves (see `GROOVE_MOVES` / `LIVELY_MOVES`); sharp ones were measured at 135-2000
+    deg/beat at Pollen's sizes and left out. Scaled to 35% (Groove) / 50% (Lively), plus a slow
+    organic drift, then clamped (6° / 9°, 15 mm) and rate-limited (90°/s, 80 mm/s).
+  - Antennas: per-phrase style (sway, slow sway, bounce) plus a small independent wobble per antenna.
+    Sent as shared ± spread with inward spread capped at 0.06 rad, so both can never point inward
+    (needs spread > 0.08): the on/off gesture can't fire from dancing. Gentle = antennas only.
+  - Lively also sways the body (±5°) on some phrases.
+- `flourish.py`: Lively only. After 4 s of dead air (beat confidence < 0.2 while playing: DJ talk,
+  between songs), at most every 3-6 min, plays a short happy clip from Pollen's emotions library
+  (cached HF dataset on the robot) at 60% size with its boops mixed into the radio at radio volume.
 - Patterns: `constant`, or `now_and_then` (10 s every 45-75 s, random).
-- `POST /api/dance {level?, pattern?}`; `status.dance` has level, pattern, bpm, confidence, moving.
+- `POST /api/dance {level?, pattern?}`; `status.dance` has level, pattern, bpm, confidence, moving,
+  move (current Pollen move), flourish (current clip).
   Saved in `stations.json` under `dance`; Gentle + Constant by default.
 - The mic can't be recorded outside the app (the daemon holds the ALSA device), so motor noise is judged
   by ear.

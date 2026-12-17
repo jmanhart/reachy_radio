@@ -24,6 +24,10 @@ export interface DanceStatus {
   confidence: number;
   /** True while any part of the robot is moving to the music. */
   moving: boolean;
+  /** Pollen dance move the head is doing now (snake_case), null at Gentle or when still. */
+  move: string | null;
+  /** Emotion clip playing during dead air (Lively only), e.g. "cheerful1". */
+  flourish: string | null;
 }
 
 export interface Status {
