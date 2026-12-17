@@ -43,7 +43,7 @@ export function usePower(connected: boolean): Power {
   };
 }
 
-/** "Power up" while the app is off; starting it is shared with the sleeping card. */
+/** "Power up" for the sleeping card. */
 export function PowerUpButton({ power, className, size }: { power: Power; className: string; size: "small" | "medium" }) {
   const starting = power.pending === "starting";
   return (
@@ -61,10 +61,18 @@ export function PowerUpButton({ power, className, size }: { power: Power; classN
   );
 }
 
-/** Header button. Off: "Power up". On: "Connected", turning into "Stop" on hover/focus. */
+/**
+ * Header control. Off: a plain "Offline" status (the sleeping card holds the only Power up).
+ * On: "Connected", turning into "Stop" on hover/focus.
+ */
 export function PowerButton({ power }: { power: Power }) {
-  if (!power.connected || power.pending === "starting")
-    return <PowerUpButton power={power} className="power power--off" size="small" />;
+  if (!power.connected)
+    return (
+      <span className="power power--offline" role="status">
+        <span className="power__dot" aria-hidden="true" />
+        Offline
+      </span>
+    );
   return (
     <Button
       className="power power--on"

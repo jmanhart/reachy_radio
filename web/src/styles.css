@@ -173,6 +173,23 @@ body {
   display: none;
 }
 
+/* Static status pill, drawn like the secondary button it replaces. */
+.power--offline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 38px; /* the small Button's height, so the header doesn't jump */
+  border: 2px solid var(--surface300);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.power--offline .power__dot {
+  background: var(--text-tertiary);
+}
+
 .power--on:hover:not(:disabled) .power__dot,
 .power--on:focus-visible .power__dot {
   background: var(--red300);
