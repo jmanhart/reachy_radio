@@ -29,13 +29,12 @@ The last step lets agents use non-interactive SSH. If `ssh -o BatchMode=yes` fai
 `Permission denied (publickey,password)`, check `ssh-add -l`: the agent has probably lost the key.
 Re-run the `ssh-add` line.
 
-## System dependency: ffmpeg (needs sudo, user runs it)
+## Audio decoding: PyAV, no system ffmpeg
 
-```bash
-ssh -t pollen@reachy-mini.local 'sudo apt update && sudo apt install -y ffmpeg'
-```
-
-If ffmpeg is missing, the app raises `RuntimeError("ffmpeg not found on PATH ...")` on start.
+Streams and flourish sounds decode with PyAV (`reachy_radio/decode.py`; FFmpeg's libraries ship inside
+the `av` wheel), so a stock robot needs no `apt install`. The wheel's TLS can't find the system CA
+store (https streams fail with `[Errno 5] Input/output error`), so `decode.py` passes `certifi`'s bundle
+as `ca_file`. The system ffmpeg installed on this robot on 2026-12-15 is no longer used.
 
 ## Deploy / update the app (agent can run these)
 
@@ -63,7 +62,7 @@ ssh pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -c "import 
 
 ## Run
 
-- First run or debugging: run it in the foreground so `[radio]` logs and ffmpeg errors print:
+- First run or debugging: run it in the foreground so `[radio]` logs and decoder errors print:
   ```bash
   ssh -t pollen@reachy-mini.local 'cd /tmp && /venvs/apps_venv/bin/python -m reachy_radio.main'
   ```
@@ -104,7 +103,7 @@ native range input in `styles.css`).
 - `GET /api/search?q=`: Radio Browser (`directory.py`) by name and tag. Hidden as unplayable: HLS streams
   (e.g. BBC Radio 6 Music), over 192 kbps, failed last health check. 502 if the directory is unreachable.
 - `POST /api/play` | `/api/pause` | `/api/stop`: each returns the new status. Pause keeps the decoder running and drops
-  samples (resume is instant and live). Stop kills ffmpeg, so there's no network traffic until play.
+  samples (resume is instant and live). Stop ends the decoder thread and closes the connection.
 - `POST /api/volume {"value": 0..1}`: runtime gain, clamped to `MAX_VOLUME`. Resets to `VOLUME` on app restart.
 - `POST /api/disconnect`: asks the daemon (`127.0.0.1:8000/api/apps/stop-current-app`) to stop the app, so
   the daemon's state stays correct. Falls back to `self.stop()` if the daemon can't be reached.
@@ -190,13 +189,14 @@ Open it at
 - **Don't `python -m reachy_radio.main` from `~`.** The repo folder `~/reachy_radio` shadows the package
   as a namespace package. Run from `/tmp` (or anywhere else).
 - **Ctrl-C prints `RuntimeError: release unlocked lock`.** This is a SIGINT landing inside
-  `stop_event.wait()`. Cleanup still runs (no orphan ffmpeg). Cosmetic only.
-- Measured on CM4 while playing: radio app ~27% of one core, ~80 MB RSS. The daemon itself idles at ~90%.
+  `stop_event.wait()`. Cleanup still runs. Cosmetic only.
+- Measured on CM4 while playing and dancing (PyAV decoding in-process): radio app ~33% of one core,
+  ~125 MB RSS. The daemon itself idles at ~90%.
 - Pollen's own `reachy_mini_radio` app is also installed in the apps venv. It's a separate app; don't confuse the two.
 
 ## What to check on hardware
 
 - Volume: `VOLUME = 0.6` in `main.py` hasn't been checked on the real speaker. Start low (child user; cap still an open question in `plan.md`).
-- Stutter or gaps: `-re` pacing isn't feeding the SDK queue fast enough. Likely fix: pre-buffer ~1 s.
-- `[radio] decoder ended` while it should be playing: the stream or network failed. Read the ffmpeg stderr above it.
+- Stutter or gaps: the player's real-time pacing (`LEAD_S` in `main.py`) isn't keeping the SDK queue fed. Raise `LEAD_S`.
+- `[radio] decoder ended (stream failed: …)` while it should be playing: the stream or network failed; the reason is in the line.
 - CPU: watch `top` on the CM4 while it plays (AAC-LC 160k was chosen to keep decode cheap).

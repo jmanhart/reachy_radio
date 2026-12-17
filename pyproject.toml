@@ -11,6 +11,10 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "reachy-mini",
+    # Stream decoding: FFmpeg's libraries ship inside the wheel, so no system ffmpeg is needed.
+    "av>=14",
+    # CA bundle for https streams (the av wheel's TLS can't find the system store).
+    "certifi",
     # Pollen's beat-driven dance moves (already on the robot's apps venv).
     "reachy_mini_dances_library==0.2.1",
 ]

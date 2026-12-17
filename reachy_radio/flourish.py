@@ -12,13 +12,14 @@ simply no flourishes.
 
 import json
 import random
-import subprocess
 import time
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
 from reachy_mini.utils.rotation import Rotation
+
+from reachy_radio.decode import decode_file
 
 DATASET_GLOB = "datasets--pollen-robotics--reachy-mini-emotions-library/snapshots/*"
 HF_HUB = Path.home() / ".cache" / "huggingface" / "hub"
@@ -29,7 +30,6 @@ FIRST_AFTER_S = 60.0
 COOLDOWN_S = (180.0, 360.0)
 SCALE = 0.6
 EDGE_FADE_S = 0.3
-SAMPLE_RATE = 16000
 
 
 class Clip:
@@ -51,13 +51,7 @@ class Clip:
         sound = folder / f"{name}.ogg"
         self.sound = np.zeros(0, dtype=np.float32)
         if sound.exists():
-            decoded = subprocess.run(
-                ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(sound),
-                 "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1"],
-                capture_output=True,
-                check=True,
-            ).stdout
-            self.sound = np.frombuffer(decoded, dtype=np.float32)
+            self.sound = decode_file(sound)
 
     def frame(self, t: float) -> tuple[float, np.ndarray, np.ndarray, float]:
         """(weight, head offsets, antennas, body offset) at t seconds; weight fades the edges."""
