@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
-import { Button, MANHART_THEME_ICONS, SegmentedControl, ThemeToggle } from "manhart-ui";
+import { Button, MANHART_THEME_ICONS, ThemeToggle } from "manhart-ui";
 import { api, type Station } from "./api";
 import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
-import { SearchPanel } from "./SearchPanel";
-import { StationList } from "./StationList";
+import { StationBrowser } from "./StationBrowser";
 import { useStatus } from "./useStatus";
-
-type Tab = "starred" | "search";
 
 export function App() {
   const { status, connected, onAirSeconds, apply } = useStatus();
   const [favorites, setFavorites] = useState<Station[]>([]);
-  const [tab, setTab] = useState<Tab>("starred");
 
   useEffect(() => {
     if (connected) api.favorites().then(setFavorites);
@@ -44,27 +40,7 @@ export function App() {
           onStatus={apply}
           onToggleStar={() => toggleStar(status.station)}
         >
-          <SegmentedControl<Tab>
-            aria-label="Stations"
-            fullWidth
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "starred", label: `Starred (${favorites.length})` },
-              { value: "search", label: "Search" },
-            ]}
-          />
-          {tab === "starred" ? (
-            <div className="stations-scroll">
-              {favorites.length ? (
-                <StationList stations={favorites} {...listProps} />
-              ) : (
-                <p className="panel__hint">No starred stations yet. Find one in Search and tap ☆.</p>
-              )}
-            </div>
-          ) : (
-            <SearchPanel {...listProps} />
-          )}
+          <StationBrowser favorites={favorites} {...listProps} />
         </NowPlaying>
       )}
 
