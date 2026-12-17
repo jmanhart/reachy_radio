@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Badge, Button } from "manhart-ui";
+import { Button, Card } from "manhart-ui";
 import { api, type Status } from "./api";
 import { PauseIcon, PlayIcon, StarIcon, StopIcon, VolumeHighIcon, VolumeLowIcon } from "./icons";
 import { StationLogo } from "./StationLogo";
@@ -40,7 +40,7 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
   const maxVolume = Math.round(status.max_volume * 100);
 
   return (
-    <section className="now-playing" aria-label="Now playing">
+    <Card className="now-playing" role="region" aria-label="Now playing">
       <div className="now-playing__station">
         <StationLogo station={station} size={64} />
         <div className="now-playing__text">
@@ -58,42 +58,37 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
             </button>
           </div>
           <p className="now-playing__details">
-            <Badge
-              size="small"
-              interactive={false}
-              className="now-playing__badge"
-              icon={<span className={`dot dot--${shownState}`} />}
-              text={`${label}${time}`}
-            />
+            <span className="now-playing__state">
+              <span className={`dot dot--${shownState}`} />
+              {label}
+              {time}
+            </span>
             {details && <span>{details}</span>}
           </p>
         </div>
       </div>
 
       {connected ? (
-        <>
-          <div className="transport">
-            <Button
-              className="transport__main"
-              variant="primary"
-              aria-label={playing ? "Pause" : "Play"}
-              loading={state === "connecting"}
-              disabled={state === "connecting"}
-              onClick={() => (playing ? api.pause() : api.play()).then(onStatus)}
-            >
-              {playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
-            </Button>
-            <Button
-              className="transport__stop"
-              variant="tertiary"
-              aria-label="Stop"
-              disabled={state === "stopped"}
-              onClick={() => api.stop().then(onStatus)}
-            >
-              <StopIcon size={18} />
-            </Button>
-          </div>
-
+        <div className="controls">
+          <Button
+            className="transport__main"
+            variant="primary"
+            aria-label={playing ? "Pause" : "Play"}
+            loading={state === "connecting"}
+            disabled={state === "connecting"}
+            onClick={() => (playing ? api.pause() : api.play()).then(onStatus)}
+          >
+            {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+          </Button>
+          <Button
+            className="transport__stop"
+            variant="tertiary"
+            aria-label="Stop"
+            disabled={state === "stopped"}
+            onClick={() => api.stop().then(onStatus)}
+          >
+            <StopIcon size={16} />
+          </Button>
           <label className="volume">
             <VolumeLowIcon size={20} />
             <input
@@ -107,10 +102,10 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
             />
             <VolumeHighIcon size={20} />
           </label>
-        </>
+        </div>
       ) : (
         <p className="now-playing__hint">Start it from the Reachy Mini app, or hold both antennas in for 3 seconds.</p>
       )}
-    </section>
+    </Card>
   );
 }
