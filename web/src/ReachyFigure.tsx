@@ -8,7 +8,7 @@ const BODY = "M14 63 C14 54 22 50 32 50 C42 50 50 54 50 63 L50 86 Q50 92 44 92 L
 export function ReachyFigure() {
   const clip = useId();
   return (
-    <svg className="reachy" viewBox="0 0 64 95" aria-hidden="true">
+    <svg className="reachy" viewBox="0 -10 64 105" aria-hidden="true">
       <defs>
         <clipPath id={clip}>
           <path d={BODY} />
@@ -18,13 +18,19 @@ export function ReachyFigure() {
         <rect className="reachy__solid" x="0" y="85" width="64" height="10" clipPath={`url(#${clip})`} />
         <path d={BODY} />
         <g className="reachy__head">
+          {/* Each antenna is drawn upright then tilted by the inner transform; the outer group is
+              left free for the CSS sway animation. Tip: a small upright bar. */}
           <g className="reachy__antenna reachy__antenna--left">
-            <line x1="25" y1="24" x2="20" y2="5" />
-            <circle className="reachy__solid" cx="20" cy="5" r="1.8" />
+            <g transform="translate(25 24) rotate(-14)">
+              <line x1="0" y1="0" x2="0" y2="-27" />
+              <rect className="reachy__solid" x="-1.75" y="-34" width="3.5" height="8" rx="1" />
+            </g>
           </g>
           <g className="reachy__antenna reachy__antenna--right">
-            <line x1="39" y1="24" x2="44" y2="5" />
-            <circle className="reachy__solid" cx="44" cy="5" r="1.8" />
+            <g transform="translate(39 24) rotate(14)">
+              <line x1="0" y1="0" x2="0" y2="-27" />
+              <rect className="reachy__solid" x="-1.75" y="-34" width="3.5" height="8" rx="1" />
+            </g>
           </g>
           <rect x="11" y="23" width="42" height="26" rx="12" />
           <rect className="reachy__solid" x="23" y="35.25" width="18" height="2.5" rx="1.25" />
