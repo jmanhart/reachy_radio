@@ -35,8 +35,10 @@ strong {
   white-space: nowrap;
 }
 
+/* Sit on the mascot's head line, same drop as .brand__name. */
 .top .mui-button {
   white-space: nowrap;
+  transform: translateY(13px);
 }
 
 .top__icon {
@@ -59,15 +61,22 @@ strong {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-display);
-  font-size: 1.125rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* The svg includes the antennas; drop the name to the head's center line
+   (head center sits at 38/53 of the svg height → 0.217 × 62px below its middle). */
+.brand__name {
+  transform: translateY(13px);
 }
 
 .mascot {
-  width: 44px;
-  height: 48px;
+  width: 54px;
+  height: 62px;
   overflow: visible;
   fill: none;
   stroke: var(--text-primary);
@@ -407,6 +416,25 @@ footer span {
 @media (max-width: 760px) {
   .top .mui-button--tertiary {
     display: none; /* still in the footer */
+  }
+
+  .brand {
+    font-size: 1.25rem;
+  }
+
+  .mascot {
+    width: 44px;
+    height: 51px;
+  }
+
+  /* 0.217 × 51px */
+  .brand__name,
+  .top .mui-button {
+    transform: translateY(11px);
+  }
+
+  .top__label {
+    display: none; /* icon-only GitHub button */
   }
 
   .hero {
