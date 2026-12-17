@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "manhart-ui";
 import { api, type Status } from "./api";
 import { PauseIcon, PlayIcon, StarIcon, StopIcon, VolumeHighIcon, VolumeLowIcon } from "./icons";
@@ -25,9 +25,11 @@ interface Props {
   starred: boolean;
   onStatus: (status: Status) => void;
   onToggleStar: () => void;
+  /** Station browser (starred / search), shown under the controls while the app is running. */
+  children?: ReactNode;
 }
 
-export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus, onToggleStar }: Props) {
+export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus, onToggleStar, children }: Props) {
   const { station, state } = status;
   const details = [station.codec, station.bitrate && `${station.bitrate} kbps`, station.country]
     .filter(Boolean)
@@ -106,6 +108,7 @@ export function NowPlaying({ status, connected, onAirSeconds, starred, onStatus,
       ) : (
         <p className="now-playing__hint">Start it from the Reachy Mini app, or hold both antennas in for 3 seconds.</p>
       )}
+      {connected && children && <div className="now-playing__browser">{children}</div>}
     </Card>
   );
 }
