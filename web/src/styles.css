@@ -33,11 +33,14 @@ body {
   justify-content: space-between;
 }
 
+/* Page title: one step above the Dance section heading (1.25rem). */
 .app__title {
-  font-size: var(--label-size);
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
 }
 
 .app__footer {
@@ -129,9 +132,10 @@ body {
 }
 
 /* ---- Reachy figure ---- */
+/* Sized by height so the taller figure plus its label always fit the square card. */
 .reachy {
-  width: 55%;
-  max-width: 4.5rem;
+  height: 62%;
+  width: auto;
   overflow: visible;
   fill: none;
   stroke: currentColor;
@@ -139,9 +143,9 @@ body {
   stroke-linecap: round;
 }
 
-.reachy__eye,
-.reachy__antenna circle {
+.reachy__solid {
   fill: currentColor;
+  stroke: none;
 }
 
 .reachy__body,
