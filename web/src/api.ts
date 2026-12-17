@@ -12,6 +12,20 @@ export interface Station {
 
 export type PlayerState = "stopped" | "connecting" | "playing" | "paused";
 
+export type DanceLevel = "off" | "gentle" | "groove" | "lively";
+export type DancePattern = "constant" | "now_and_then";
+
+export interface DanceStatus {
+  level: DanceLevel;
+  pattern: DancePattern;
+  /** Detected tempo; null until ~8 s of audio has been heard. */
+  bpm: number | null;
+  /** 0..1: how clear the beat is. Talk and ambient read low, and the robot holds still. */
+  confidence: number;
+  /** True while any part of the robot is moving to the music. */
+  moving: boolean;
+}
+
 export interface Status {
   station: Station;
   state: PlayerState;
@@ -19,6 +33,7 @@ export interface Status {
   on_air_seconds: number | null;
   volume: number;
   max_volume: number;
+  dance: DanceStatus;
   /** Changes on every deploy; the page reloads itself when it sees a new value. */
   page_version: number;
 }
@@ -43,6 +58,7 @@ export const api = {
   volume: (value: number) => post<Status>("/api/volume", { value }),
   tune: (station: Station) => post<Status>("/api/tune", station),
   disconnect: () => post<{ ok: boolean }>("/api/disconnect"),
+  dance: (settings: { level?: DanceLevel; pattern?: DancePattern }) => post<Status>("/api/dance", settings),
   favorites: () => request<{ favorites: Station[] }>("/api/stations").then((r) => r.favorites),
   star: (station: Station) => post<{ favorites: Station[] }>("/api/stations", station).then((r) => r.favorites),
   unstar: (id: string) =>
