@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, MANHART_THEME_ICONS, SegmentedControl, ThemeToggle } from "manhart-ui";
 import { api, type Station } from "./api";
+import { DanceCard } from "./DanceCard";
 import { NowPlaying } from "./NowPlaying";
 import { SearchPanel } from "./SearchPanel";
 import { StationList } from "./StationList";
@@ -47,6 +48,8 @@ export function App() {
 
       {connected && status && (
         <>
+          <DanceCard status={status} onStatus={apply} />
+
           <SegmentedControl<Tab>
             aria-label="Stations"
             fullWidth
