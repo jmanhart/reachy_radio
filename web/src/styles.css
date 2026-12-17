@@ -53,13 +53,6 @@ body {
   gap: var(--space-3);
 }
 
-.dance__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
 .dance__title {
   margin: 0;
   font-size: var(--label-size);
@@ -69,15 +62,134 @@ body {
   color: var(--text-secondary);
 }
 
-.dance__status {
-  font-size: 0.875rem;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+.dance__levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
 }
 
-.dance__status--moving {
+/* Square level card: a mui-card rendered as a button. Inactive cards are muted; the
+   active one gets the primary text colour, a solid border and the raised surface. */
+.dance-level {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font: inherit;
+  cursor: pointer;
+  background-color: var(--surface100);
+  color: var(--text-tertiary);
+  box-shadow: none;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+/* Inactive content is dimmed with opacity, not colour: some themes (orange) use one
+   text colour for every tier, so a colour change alone would not read as inactive. */
+.dance-level:not(.dance-level--active) > * {
+  opacity: 0.5;
+}
+
+.dance-level--active {
+  background-color: var(--surface000);
   color: var(--text-primary);
+  border-color: currentColor;
+  box-shadow: var(--card-shadow);
+}
+
+.dance-level__label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.dance__off {
+  align-self: center;
+  min-width: 7rem;
+}
+
+/* ---- Reachy figure ---- */
+.reachy {
+  width: 55%;
+  max-width: 4.5rem;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.reachy__eye,
+.reachy__antenna circle {
+  fill: currentColor;
+}
+
+.reachy__body,
+.reachy__head,
+.reachy__antenna {
+  transform-box: fill-box;
+}
+
+.reachy__body {
+  transform-origin: 50% 100%;
+}
+
+.reachy__head {
+  transform-origin: 50% 100%;
+}
+
+.reachy__antenna {
+  transform-origin: 50% 100%;
+}
+
+/* Each level animates only while it is active and the robot is moving. --beat is one beat. */
+.dance-level--moving .reachy__antenna--left {
+  animation: reachy-sway-left calc(var(--beat) * 2) ease-in-out infinite;
+}
+
+.dance-level--moving .reachy__antenna--right {
+  animation: reachy-sway-right calc(var(--beat) * 2) ease-in-out infinite;
+}
+
+.dance-level--groove.dance-level--moving .reachy__head,
+.dance-level--lively.dance-level--moving .reachy__head {
+  animation: reachy-bob var(--beat) ease-in-out infinite;
+}
+
+.dance-level--lively.dance-level--moving .reachy__body {
+  animation: reachy-rock calc(var(--beat) * 4) ease-in-out infinite;
+}
+
+@keyframes reachy-sway-left {
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes reachy-sway-right {
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes reachy-bob {
+  50% {
+    transform: translateY(2px) rotate(-3deg);
+  }
+}
+
+@keyframes reachy-rock {
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
 }
 
 /* ---- Station lists ---- */
@@ -224,8 +336,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot--playing {
-    animation: none;
+  .dot--playing,
+  .reachy * {
+    animation: none !important;
   }
 }
 
