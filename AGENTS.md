@@ -115,12 +115,33 @@ including when the antenna gesture starts it.
 Open it at
 `http://reachy-mini.local:8043/` or by clicking the app in the Reachy Mini app. Don't use 8042: Pollen's radio uses it.
 
+## Dancing to the music
+
+- `beat.py` (`BeatTracker`): fed every block `StreamPlayer._pump` plays, before volume gain, so volume 0
+  still dances. Spectral-flux onsets at 125 Hz, tempo from an averaged autocorrelation (70-160 BPM,
+  leaning toward ~115), phase from a comb filter, confidence from how much the tempo peak stands out.
+  Reset on every new stream. About 2% of one CM4 core. Click tracks: tempo within 0.3%, phase within 60 ms.
+  DJ talk (KEXP airbreak) and noise read low confidence, so the robot holds still.
+- `OUTPUT_LATENCY_S` (0.15 s) is the guessed delay from push to speaker. If moves land early or late
+  against what you hear, this is the knob.
+- `dance.py` (`Dancer`): 50 Hz `set_target(head, antennas, body_yaw)`, all sines, offsets around the pose
+  it captured when it started moving; lands back on it when it stops. Levels (peak degrees):
+  gentle = antennas 10; groove = antennas 12, nod 4, tilt 3; lively = adds turn 5 and body 5.
+  Fades over 1.5 s; dances only while `playing` and in proportion to beat confidence.
+- Both antennas always get the same angle (parallel sway), so they never both point inward: the on/off
+  gesture can't fire from dancing. Verified: ±10° sway on the robot, no gesture log entries.
+- Patterns: `constant`, or `now_and_then` (10 s every 45-75 s, random).
+- `POST /api/dance {level?, pattern?}`; `status.dance` has level, pattern, bpm, confidence, moving.
+  Saved in `stations.json` under `dance`; Gentle + Constant by default.
+- The mic can't be recorded outside the app (the daemon holds the ALSA device), so motor noise is judged
+  by ear.
+
 ## Antenna controls (no voice control: dropped on purpose)
 
 | Gesture | Does | Handled by |
 |---|---|---|
 | **Both** antennas held toward the center for 3 s | Toggle the app: start it if no app is running, stop it if reachy_radio is running. Another app running: ignored. Let go to re-arm. | `service/antenna_service.py` |
-| Left antenna held left / right | Raise / lower volume, 0.15/s (skipped while the right antenna is also pushed inward) | `reachy_radio/antenna.py`, in the app |
+| ~~Left antenna held left / right~~ | **Disabled** while the antennas dance (it reads any angle as a push). Code kept in `reachy_radio/antenna.py`; `main.py` no longer starts it. | – |
 
 - Direction convention, from a calibration run: for **both** antennas a push to the user's right reads negative
   and a push to the left reads positive. Index 0 of `present_antenna_joint_positions` is the right antenna.
