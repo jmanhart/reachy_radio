@@ -215,6 +215,18 @@ body {
   gap: var(--space-3);
   padding-top: var(--space-4);
   border-top: var(--border-width) solid var(--divider);
+  /* Bleed to the card edges so dividers run full width; content is re-inset below. */
+  margin-inline: calc(var(--space-5) * -1);
+}
+
+.now-playing__browser > .mui-segmented,
+.now-playing__browser .mui-search-bar {
+  width: auto;
+  margin-inline: var(--space-5);
+}
+
+.now-playing__browser .stations__row {
+  padding-inline: var(--space-5);
 }
 
 /* Results scroll inside the card instead of growing the page. */
