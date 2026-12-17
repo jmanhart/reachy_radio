@@ -219,9 +219,7 @@ body {
   margin-inline: calc(var(--space-5) * -1);
 }
 
-.now-playing__browser > .mui-segmented,
-.now-playing__browser .mui-search-bar {
-  width: auto;
+.now-playing__browser .browser__bar {
   margin-inline: var(--space-5);
 }
 
@@ -229,17 +227,62 @@ body {
   padding-inline: var(--space-5);
 }
 
+.browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Search fills the row; Saved sits to its right. */
+.browser__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.browser__bar .mui-search-bar {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.browser__bar .mui-search-bar__wrapper {
+  max-width: none;
+}
+
+/* Same pill, border and surface as manhart-ui's search input; pressed = inverted. */
+.browser__saved {
+  flex-shrink: 0;
+  height: 46px;
+  padding: 0 var(--space-4);
+  border: 3px solid var(--divider);
+  border-radius: 9999px;
+  background-color: var(--surface000);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.browser__saved[aria-pressed="true"] {
+  background-color: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--surface000);
+}
+
+.browser__saved:focus-visible {
+  outline: none;
+  border-color: var(--link);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 35%, transparent);
+}
+
 /* Results scroll inside the card instead of growing the page. */
 .stations-scroll {
   max-height: 320px;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
 }
 
 .panel__hint {
