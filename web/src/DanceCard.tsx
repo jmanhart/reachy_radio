@@ -32,7 +32,7 @@ export function DanceCard({ status, onStatus }: Props) {
               type="button"
               aria-pressed={active}
               className={[
-                "mui-card mui-card--interactive dance-level",
+                "mui-card dance-level",
                 `dance-level--${value}`,
                 active && "dance-level--active",
                 active && moving && "dance-level--moving",
