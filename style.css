@@ -1,4 +1,13 @@
-/* Hugging Face Space landing page. Plain and light, matching the app's control page. */
+/* Hugging Face Space landing page (the app's store listing). Light, bold, one accent. */
+:root {
+  --ink: #161616;
+  --muted: #5c5c5c;
+  --soft: #f4f2ef;
+  --line: #e6e3de;
+  --accent: #ff5a1f;
+  --radius: 20px;
+}
+
 *,
 *::before,
 *::after {
@@ -7,106 +16,301 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
   font-family: "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #222;
+  color: var(--ink);
   background: #fff;
   -webkit-font-smoothing: antialiased;
 }
 
-main {
-  flex: 1;
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 64px 24px 32px;
-  text-align: center;
+strong {
+  font-weight: 600;
 }
 
-.logo {
-  display: block;
-  margin: 0 auto 16px;
+/* ---- Hero ---- */
+.hero {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 56px 24px 72px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 48px;
+}
+
+.brand {
+  margin: 0 0 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.mascot {
+  width: 44px;
+  height: 48px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.mascot .solid {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.mascot__head,
+.mascot__ant {
+  transform-box: fill-box;
+}
+
+.mascot__head {
+  transform-origin: 50% 70%;
+  animation: groove 1.8s ease-in-out infinite;
+}
+
+.mascot__ant {
+  transform-origin: 50% 100%;
+}
+
+.mascot__ant--l {
+  animation: sway-l 0.9s ease-in-out infinite;
+}
+
+.mascot__ant--r {
+  animation: sway-r 0.9s ease-in-out -0.45s infinite;
 }
 
 h1 {
   margin: 0;
-  font-size: 2.25rem;
-  font-weight: 700;
+  font-size: clamp(2.75rem, 5.4vw, 4.25rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.tagline {
-  margin: 8px 0 40px;
+.lede {
+  max-width: 30rem;
+  margin: 24px 0 32px;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.cta {
+  display: inline-block;
+  padding: 18px 32px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
   font-size: 1.125rem;
-  color: #4c4c4c;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(255, 90, 31, 0.35);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.features {
-  margin: 0 0 40px;
+.cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(255, 90, 31, 0.42);
+}
+
+.cta__note {
+  margin: 14px 0 0 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.hero__shot {
+  justify-self: center;
+  padding: 14px;
+  border-radius: 36px;
+  background: var(--soft);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.12);
+  transform: rotate(2deg);
+}
+
+.hero__shot img {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  border-radius: 24px;
+}
+
+/* ---- Features ---- */
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.feature {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 24px;
+  padding: 56px 0;
+  border-top: 1px solid var(--line);
+}
+
+.feature__num {
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+  letter-spacing: -0.04em;
+}
+
+.feature h2,
+.install h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.feature p {
+  max-width: 38rem;
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.feature--dance img {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin-top: 28px;
+}
+
+/* ---- Install ---- */
+.install {
+  margin: 24px 0 64px;
+  padding: 48px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+}
+
+.install ol {
+  margin: 28px 0 0;
   padding: 0;
   list-style: none;
-  text-align: left;
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 
-.features li {
-  padding: 16px 20px;
-  border: 1px solid #e9e8e8;
-  border-radius: 12px;
-  background: #f6f6f6;
-  line-height: 1.5;
-}
-
-.install {
-  text-align: left;
-}
-
-h2 {
-  margin: 0 0 8px;
+.install li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
   font-size: 1.25rem;
+  line-height: 1.4;
 }
 
-.install p {
-  margin: 0 0 8px;
+.install li p {
+  margin: 0;
+}
+
+.install li span {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  font-weight: 800;
+}
+
+.install__note {
+  margin: 28px 0 0;
+  color: #b5b5b5;
   line-height: 1.5;
 }
 
-.note {
-  font-size: 0.875rem;
-  color: #7c7c7c;
+.install code {
+  font-size: 0.95em;
+  color: #fff;
 }
 
 footer {
-  padding: 24px;
+  padding: 0 24px 48px;
   text-align: center;
   font-size: 0.875rem;
-  color: #7c7c7c;
+  color: var(--muted);
 }
 
 footer a {
   color: inherit;
 }
 
-/* The logo (docs/logo.svg) turns light in dark mode, so the page follows the system scheme too. */
-@media (prefers-color-scheme: dark) {
-  body {
-    color: #ededed;
-    background: #0b0b0b;
+footer span {
+  margin: 0 6px;
+}
+
+@keyframes groove {
+  25% {
+    transform: translateY(1.5px) rotate(-8deg);
+  }
+  75% {
+    transform: translateY(1.5px) rotate(8deg);
+  }
+}
+
+@keyframes sway-l {
+  50% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes sway-r {
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot * {
+    animation: none !important;
+  }
+}
+
+/* ---- Narrow screens ---- */
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding-top: 36px;
+    gap: 40px;
   }
 
-  .tagline {
-    color: #b3b3b3;
+  .hero__shot {
+    transform: none;
   }
 
-  .features li {
-    border-color: #29232f;
-    background: #171717;
+  .feature {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 40px 0;
   }
 
-  .note,
-  footer {
-    color: #747474;
+  .feature__num {
+    font-size: 2.5rem;
+  }
+
+  .install {
+    padding: 32px 24px;
+  }
+
+  .install li {
+    font-size: 1.0625rem;
   }
 }
